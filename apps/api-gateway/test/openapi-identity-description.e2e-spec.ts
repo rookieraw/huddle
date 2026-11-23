@@ -348,6 +348,15 @@ describe('Identity OpenAPI description (e2e)', () => {
         409,
         { EMAIL_ALREADY_REGISTERED: 'Email is already registered.' },
       ],
+      [
+        'get',
+        '/auth/verify',
+        400,
+        {
+          VERIFICATION_TOKEN_INVALID:
+            'Verification token is invalid or expired.',
+        },
+      ],
     ];
 
     const isEnvelopeResponse = (method: string, path: string, status: number) =>

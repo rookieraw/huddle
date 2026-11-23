@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   ConflictException,
   Controller,
@@ -193,8 +192,13 @@ export class IdentityController {
     description: 'The email address is verified.',
   })
   @ApiIdentityErrorResponses({
-    400: 'The verification token is invalid or expired.',
     500: UNEXPECTED_FAILURE,
+  })
+  @ApiIdentityEnvelopeErrorResponses({
+    400: {
+      description: 'The verification token is invalid or expired.',
+      codes: ['VERIFICATION_TOKEN_INVALID'],
+    },
   })
   @ApiQuery({
     name: 'token',
@@ -204,16 +208,10 @@ export class IdentityController {
     schema: { type: 'string' },
   })
   @HttpCode(HttpStatus.OK)
+  @UseFilters(new IdentityExceptionFilter())
   async verify(@Query('token') token: string) {
-    try {
-      const user = await this.verifyEmailUseCase.execute(token);
-      return { id: user.id, email: user.getEmail(), verified: true };
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new BadRequestException(error.message);
-      }
-      throw error;
-    }
+    const user = await this.verifyEmailUseCase.execute(token);
+    return { id: user.id, email: user.getEmail(), verified: true };
   }
 
   @Get('oauth/google')

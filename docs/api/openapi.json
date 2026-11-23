@@ -475,20 +475,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFICATION_TOKEN_INVALID"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VERIFICATION_TOKEN_INVALID": {
+                    "summary": "VERIFICATION_TOKEN_INVALID",
+                    "value": {
+                      "error": {
+                        "code": "VERIFICATION_TOKEN_INVALID",
+                        "message": "Verification token is invalid or expired."
+                      }
+                    }
+                  }
                 }
               }
             }

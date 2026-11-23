@@ -10,6 +10,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.CONFLICT,
     message: 'Email is already registered.',
   },
+  VERIFICATION_TOKEN_INVALID: {
+    status: HttpStatus.BAD_REQUEST,
+    message: 'Verification token is invalid or expired.',
+  },
 } as const;
 
 export type IdentityErrorCode = keyof typeof identityErrorOutcomes;

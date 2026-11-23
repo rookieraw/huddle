@@ -1,9 +1,5 @@
 import type { Request } from 'express';
-import {
-  BadRequestException,
-  ConflictException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
@@ -189,19 +185,14 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to BadRequestException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const verifyEmailUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(
-            new DomainError('Invalid or expired verification token'),
-          ),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ verifyEmailUseCase });
 
-      await expect(controller.verify('bad-token')).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
+      await expect(controller.verify('bad-token')).rejects.toBe(unclassified);
     });
   });
 

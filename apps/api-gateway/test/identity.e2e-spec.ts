@@ -68,6 +68,22 @@ describe('Identity (e2e)', () => {
     'e2e-characterization',
   );
 
+  const expireVerificationToken = async (email: string): Promise<void> => {
+    const result = await container.exec([
+      'psql',
+      '-U',
+      container.getUsername(),
+      '-d',
+      container.getDatabase(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `UPDATE identity.users SET verification_token_expires_at = now() - interval '1 day' WHERE email = '${email}'`,
+    ]);
+
+    expect(result.exitCode).toBe(0);
+  };
+
   beforeAll(async () => {
     restoreEnvironment = applyPlaceholderIdentityEnvironment();
     container = await startIdentityDatabase();
@@ -174,6 +190,44 @@ describe('Identity (e2e)', () => {
         },
       });
     });
+  });
+
+  describe('verification token rejection', () => {
+    it.each([
+      {
+        situation: 'an unknown token',
+        tokenOf: () => Promise.resolve('unknown-token'),
+      },
+      {
+        situation: 'an already used token',
+        tokenOf: async () => (await verifiedUser()).verificationToken,
+      },
+      {
+        situation: 'an expired token',
+        tokenOf: async () => {
+          const user = await registerUser();
+
+          await expireVerificationToken(user.email);
+
+          return user.verificationToken;
+        },
+      },
+    ])(
+      'rejects $situation with VERIFICATION_TOKEN_INVALID',
+      async ({ tokenOf }) => {
+        const response = await api()
+          .get('/auth/verify')
+          .query({ token: await tokenOf() })
+          .expect(400);
+
+        expect(response.body).toEqual({
+          error: {
+            code: 'VERIFICATION_TOKEN_INVALID',
+            message: 'Verification token is invalid or expired.',
+          },
+        });
+      },
+    );
   });
 
   describe('input validation', () => {
@@ -287,22 +341,6 @@ describe('Identity (e2e)', () => {
       expect(response.headers['www-authenticate']).toBeUndefined();
     };
 
-    const expireVerificationToken = async (email: string): Promise<void> => {
-      const result = await container.exec([
-        'psql',
-        '-U',
-        container.getUsername(),
-        '-d',
-        container.getDatabase(),
-        '-v',
-        'ON_ERROR_STOP=1',
-        '-c',
-        `UPDATE identity.users SET verification_token_expires_at = now() - interval '1 day' WHERE email = '${email}'`,
-      ]);
-
-      expect(result.exitCode).toBe(0);
-    };
-
     const googleProfile = (profile: {
       sub: string;
       email?: string;
@@ -347,17 +385,6 @@ describe('Identity (e2e)', () => {
 
       it('returns 400 for a repeated token', async () => {
         await api().get('/auth/verify?token=first&token=second').expect(400);
-      });
-
-      it('returns 400 for an expired token', async () => {
-        const user = await registerUser();
-
-        await expireVerificationToken(user.email);
-
-        await api()
-          .get('/auth/verify')
-          .query({ token: user.verificationToken })
-          .expect(400);
       });
     });
 

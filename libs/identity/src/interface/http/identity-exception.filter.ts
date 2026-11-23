@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
+import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import {
   identityErrorOutcomes,
   type IdentityErrorCode,
@@ -15,12 +16,17 @@ import {
  * have been migrated to it. Errors of any other type are not caught here and
  * keep their current framework handling.
  */
-@Catch(EmailAlreadyRegisteredError)
+@Catch(EmailAlreadyRegisteredError, VerificationTokenInvalidError)
 export class IdentityExceptionFilter implements ExceptionFilter {
-  catch(exception: EmailAlreadyRegisteredError, host: ArgumentsHost): void {
+  catch(
+    exception: EmailAlreadyRegisteredError | VerificationTokenInvalidError,
+    host: ArgumentsHost,
+  ): void {
     writeErrorResponse(
       host.switchToHttp().getResponse<Response>(),
-      'EMAIL_ALREADY_REGISTERED',
+      exception instanceof EmailAlreadyRegisteredError
+        ? 'EMAIL_ALREADY_REGISTERED'
+        : 'VERIFICATION_TOKEN_INVALID',
     );
   }
 }
