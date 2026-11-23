@@ -341,6 +341,29 @@ describe('Identity (e2e)', () => {
     });
   });
 
+  describe('logout rejection', () => {
+    it('rejects a refresh token of another user with FORBIDDEN, without revoking it', async () => {
+      const user = await loggedInUser();
+      const other = await loggedInUser();
+
+      const response = await api()
+        .post('/auth/logout')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ refreshToken: other.refreshToken })
+        .expect(403);
+
+      expect(response.body).toEqual({
+        error: { code: 'FORBIDDEN', message: 'Access is not allowed.' },
+      });
+      // Not revoked: the other user's token still refreshes. A revoked token
+      // would count as reuse and answer 401.
+      await api()
+        .post('/auth/refresh')
+        .send({ refreshToken: other.refreshToken })
+        .expect(200);
+    });
+  });
+
   describe('input validation', () => {
     it('rejects a malformed email with 400, proving ValidationPipe is wired', async () => {
       await request(app.getHttpServer())

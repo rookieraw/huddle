@@ -328,7 +328,7 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['get', '/auth/verify', [400, 500]],
       ['post', '/auth/login', [400, 401, 403, 500]],
       ['post', '/auth/refresh', [400, 401, 500]],
-      ['post', '/auth/logout', [400, 401, 500]],
+      ['post', '/auth/logout', [400, 401, 403, 500]],
       ['get', '/auth/oauth/google', []],
       ['get', '/auth/oauth/google/callback', [401, 500]],
       ['get', '/auth/oauth/github', []],
@@ -375,6 +375,7 @@ describe('Identity OpenAPI description (e2e)', () => {
         401,
         { REFRESH_TOKEN_INVALID: 'Refresh token is invalid or expired.' },
       ],
+      ['post', '/auth/logout', 403, { FORBIDDEN: 'Access is not allowed.' }],
     ];
 
     const isEnvelopeResponse = (method: string, path: string, status: number) =>
@@ -493,7 +494,14 @@ describe('Identity OpenAPI description (e2e)', () => {
         401,
         /^The refresh token is unknown, expired, revoked or reused, or its user no longer exists\.$/,
       ],
-      ['post', '/auth/logout', 401, /another user/i],
+      // Exact: a refresh token of another user is no longer a 401 situation.
+      [
+        'post',
+        '/auth/logout',
+        401,
+        /^The access token is missing or unusable\.$/,
+      ],
+      ['post', '/auth/logout', 403, /another user/i],
       ['get', '/auth/oauth/google/callback', 401, /safely linked/i],
       ['get', '/auth/oauth/github/callback', 401, /safely linked/i],
       ['get', '/users/me', 401, /expired/i],

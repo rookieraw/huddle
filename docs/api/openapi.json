@@ -456,7 +456,7 @@
             }
           },
           "401": {
-            "description": "The access token is invalid or missing, or the refresh token belongs to another user.",
+            "description": "The access token is missing or unusable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -476,6 +476,47 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The refresh token belongs to another user, and it is not revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "FORBIDDEN"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "message": "Access is not allowed."
+                      }
+                    }
+                  }
                 }
               }
             }

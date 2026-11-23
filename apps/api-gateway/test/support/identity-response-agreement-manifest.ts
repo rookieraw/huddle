@@ -21,6 +21,7 @@ export const healthyAgreementResponses = [
   'post /auth/logout 204',
   'post /auth/logout 400',
   'post /auth/logout 401',
+  'post /auth/logout 403',
   'get /auth/oauth/google 302',
   'get /auth/oauth/google/callback 401',
   'get /auth/oauth/google/callback 500',

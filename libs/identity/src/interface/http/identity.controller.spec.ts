@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
@@ -241,18 +241,17 @@ describe('IdentityController', () => {
       );
     });
 
-    it('maps a DomainError to UnauthorizedException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const logoutUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(new DomainError('Invalid refresh token')),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ logoutUseCase });
       const req = buildRequest({ id: 'user-123', email: 'ada@example.com' });
 
       await expect(
         controller.logout(req, { refreshToken: 'someone-elses-token' }),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBe(unclassified);
     });
   });
 });

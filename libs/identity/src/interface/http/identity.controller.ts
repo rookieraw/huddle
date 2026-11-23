@@ -8,7 +8,6 @@ import {
   Post,
   Query,
   Req,
-  UnauthorizedException,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
@@ -171,21 +170,22 @@ export class IdentityController {
   })
   @ApiIdentityErrorResponses({
     400: VALIDATION_FAILURE,
-    401: 'The access token is invalid or missing, or the refresh token belongs to another user.',
+    401: 'The access token is missing or unusable.',
     500: UNEXPECTED_FAILURE,
+  })
+  @ApiIdentityEnvelopeErrorResponses({
+    403: {
+      description:
+        'The refresh token belongs to another user, and it is not revoked.',
+      codes: ['FORBIDDEN'],
+    },
   })
   @UseGuards(JwtAuthGuard)
   @HttpCode(204)
+  @UseFilters(new IdentityExceptionFilter())
   async logout(@Req() req: Request, @Body() dto: LogoutDto): Promise<void> {
     const user = req.user as AuthenticatedUser;
-    try {
-      await this.logoutUseCase.execute(user.id, dto.refreshToken);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new UnauthorizedException(error.message);
-      }
-      throw error;
-    }
+    await this.logoutUseCase.execute(user.id, dto.refreshToken);
   }
 
   @Get('verify')

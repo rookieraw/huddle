@@ -236,7 +236,7 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
       name: 'logout rejects a refresh token that belongs to another user',
       method: 'post',
       template: '/auth/logout',
-      status: 401,
+      status: 403,
       perform: async () => {
         const user = await loggedInUser();
         const other = await loggedInUser();

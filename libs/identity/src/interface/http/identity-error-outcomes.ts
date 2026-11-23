@@ -26,6 +26,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.UNAUTHORIZED,
     message: 'Refresh token is invalid or expired.',
   },
+  FORBIDDEN: {
+    status: HttpStatus.FORBIDDEN,
+    message: 'Access is not allowed.',
+  },
 } as const;
 
 export type IdentityErrorCode = keyof typeof identityErrorOutcomes;
