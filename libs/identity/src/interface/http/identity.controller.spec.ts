@@ -96,7 +96,9 @@ describe('IdentityController', () => {
       const registerUserUseCase = {
         execute: jest
           .fn()
-          .mockRejectedValue(new DomainError('Email already registered')),
+          .mockRejectedValue(
+            new DomainError('Display name must not be empty.'),
+          ),
       };
       const controller = buildController({ registerUserUseCase });
 

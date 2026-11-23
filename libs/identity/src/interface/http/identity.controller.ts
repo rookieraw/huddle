@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   UnauthorizedException,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -40,10 +41,12 @@ import { AuthTokensDto } from './dto/auth-tokens.dto';
 import { RegisteredUserDto } from './dto/registered-user.dto';
 import { VerifiedUserDto } from './dto/verified-user.dto';
 import {
+  ApiIdentityEnvelopeErrorResponses,
   ApiIdentityErrorResponses,
   UNEXPECTED_FAILURE,
   VALIDATION_FAILURE,
 } from './identity-error-responses.decorator';
+import { IdentityExceptionFilter } from './identity-exception.filter';
 import { GoogleAuthGuard } from '../../infrastructure/passport/google-auth.guard';
 import { GithubAuthGuard } from '../../infrastructure/passport/github-auth.guard';
 import { JwtAuthGuard } from '../../infrastructure/passport/jwt-auth.guard';
@@ -73,9 +76,15 @@ export class IdentityController {
   })
   @ApiIdentityErrorResponses({
     400: VALIDATION_FAILURE,
-    409: 'The email is already registered.',
     500: UNEXPECTED_FAILURE,
   })
+  @ApiIdentityEnvelopeErrorResponses({
+    409: {
+      description: 'The email is already registered.',
+      codes: ['EMAIL_ALREADY_REGISTERED'],
+    },
+  })
+  @UseFilters(new IdentityExceptionFilter())
   async register(@Body() dto: RegisterUserDto) {
     try {
       const { user } = await this.registerUserUseCase.execute(

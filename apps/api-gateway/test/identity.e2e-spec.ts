@@ -153,7 +153,7 @@ describe('Identity (e2e)', () => {
       });
     });
 
-    it('rejects registering the same email twice', async () => {
+    it('rejects registering the same email twice with EMAIL_ALREADY_REGISTERED', async () => {
       const email = `e2e-dup-${Date.now()}@example.com`;
       const password = 'correct-horse-battery';
 
@@ -162,10 +162,17 @@ describe('Identity (e2e)', () => {
         .send({ email, password, displayName: 'Ada Lovelace' })
         .expect(201);
 
-      await request(app.getHttpServer())
+      const response = await request(app.getHttpServer())
         .post('/auth/register')
         .send({ email, password, displayName: 'Ada Lovelace' })
         .expect(409);
+
+      expect(response.body).toEqual({
+        error: {
+          code: 'EMAIL_ALREADY_REGISTERED',
+          message: 'Email is already registered.',
+        },
+      });
     });
   });
 

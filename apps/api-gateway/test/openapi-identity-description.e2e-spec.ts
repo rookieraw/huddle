@@ -336,17 +336,87 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['get', '/users/me', [401, 500]],
     ];
 
-    const triples: Array<[string, string, number]> = errorStatuses.flatMap(
-      ([method, path, statuses]) =>
+    // Responses that already use the stable application error envelope, with
+    // their codes and fixed messages. Every other error response is still
+    // transitional.
+    const envelopeResponses: Array<
+      [string, string, number, Record<string, string>]
+    > = [
+      [
+        'post',
+        '/auth/register',
+        409,
+        { EMAIL_ALREADY_REGISTERED: 'Email is already registered.' },
+      ],
+    ];
+
+    const isEnvelopeResponse = (method: string, path: string, status: number) =>
+      envelopeResponses.some(
+        ([envelopeMethod, envelopePath, envelopeStatus]) =>
+          envelopeMethod === method &&
+          envelopePath === path &&
+          envelopeStatus === status,
+      );
+
+    const triples: Array<[string, string, number]> = errorStatuses
+      .flatMap(([method, path, statuses]) =>
         statuses.map((status): [string, string, number] => [
           method,
           path,
           status,
         ]),
-    );
+      )
+      .filter(
+        ([method, path, status]) => !isEnvelopeResponse(method, path, status),
+      );
 
     const responseOf = (method: string, path: string, status: number) =>
       document.paths[path]?.[method]?.responses?.[String(status)];
+
+    it.each(envelopeResponses)(
+      'describes %s %s %i with the stable application error envelope, narrowed to its codes',
+      (method, path, status, messages) => {
+        const schema = responseOf(method, path, status)?.content?.[
+          'application/json'
+        ]?.schema as
+          | {
+              allOf?: Array<{
+                $ref?: string;
+                properties?: {
+                  error?: { properties?: { code?: { enum?: string[] } } };
+                };
+              }>;
+            }
+          | undefined;
+
+        expect(schema?.allOf?.[0]).toEqual({
+          $ref: '#/components/schemas/ApplicationErrorEnvelopeDto',
+        });
+        expect(
+          [
+            ...(schema?.allOf?.[1]?.properties?.error?.properties?.code?.enum ??
+              []),
+          ].sort(),
+        ).toEqual(Object.keys(messages).sort());
+      },
+    );
+
+    it.each(envelopeResponses)(
+      'gives %s %s %i one example per code, with its fixed message',
+      (method, path, status, messages) => {
+        const media = responseOf(method, path, status)?.content?.[
+          'application/json'
+        ] as { examples?: Record<string, { value?: unknown }> } | undefined;
+
+        expect(
+          Object.values(media?.examples ?? {}).map((example) => example.value),
+        ).toEqual(
+          Object.entries(messages).map(([code, message]) => ({
+            error: { code, message },
+          })),
+        );
+      },
+    );
 
     it.each(errorStatuses)(
       'describes exactly the contract error statuses for %s %s',
@@ -401,7 +471,7 @@ describe('Identity OpenAPI description (e2e)', () => {
       },
     );
 
-    it('gives no error response an example', () => {
+    it('gives no transitional error response an example', () => {
       for (const [method, path, status] of triples) {
         const media = responseOf(method, path, status)?.content?.[
           'application/json'
@@ -450,9 +520,9 @@ describe('Identity OpenAPI description (e2e)', () => {
     });
 
     // A guard rather than RED evidence: it already holds.
-    it('never presents an Identity operation with the stable application error envelope', () => {
-      for (const [method, path] of errorStatuses) {
-        expect(JSON.stringify(document.paths[path]?.[method])).not.toContain(
+    it('presents no transitional error response with the stable application error envelope', () => {
+      for (const [method, path, status] of triples) {
+        expect(JSON.stringify(responseOf(method, path, status))).not.toContain(
           'ApplicationError',
         );
       }
