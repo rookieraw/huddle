@@ -4,7 +4,7 @@ import {
   StartedPostgreSqlContainer,
 } from '@testcontainers/postgresql';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from './generated/client';
+import { Prisma, PrismaClient } from './generated/client';
 import { User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { UserDirectoryApi } from '../../application/apis/user-directory-api';
@@ -88,6 +88,29 @@ describe('PrismaUserRepository (integration)', () => {
     await expect(found!.verifyPassword('correct-horse-battery')).resolves.toBe(
       true,
     );
+  });
+
+  // Characterization: today a second user with an email that is already
+  // stored fails in save with the database's unique violation, untranslated.
+  it('fails to save a second user with an email that is already stored', async () => {
+    const { user: first } = await User.register(
+      'ada@example.com',
+      'correct-horse-battery',
+      DisplayName.create('Ada Lovelace'),
+    );
+    const { user: second } = await User.register(
+      'ada@example.com',
+      'another-password',
+      DisplayName.create('Ada Byron'),
+    );
+    await repository.save(first);
+
+    const saving = repository.save(second);
+
+    await expect(saving).rejects.toBeInstanceOf(
+      Prisma.PrismaClientKnownRequestError,
+    );
+    await expect(saving).rejects.toMatchObject({ code: 'P2002' });
   });
 
   it('persists an OAuth-registered user with no password hash', async () => {

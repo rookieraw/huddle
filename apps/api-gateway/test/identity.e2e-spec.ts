@@ -1,15 +1,22 @@
-import { execSync } from 'node:child_process';
-import path from 'node:path';
+import { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { LoggerService } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import request, { Response } from 'supertest';
 import {
-  PostgreSqlContainer,
-  StartedPostgreSqlContainer,
-} from '@testcontainers/postgresql';
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from '../src/app.module';
-import { ApiValidationPipe } from '../src/interface/http/api-validation.pipe';
+  ControlledOAuthProvider,
+  jsonAnswer,
+  ProviderName,
+  providerEndpoints,
+  providerNames,
+  ScriptedAnswer,
+  tokenGranted,
+} from './support/controlled-oauth-provider';
+import {
+  createIdentityApp,
+  identityUserFlows,
+  startIdentityDatabase,
+} from './support/identity-test-application';
+import { applyPlaceholderIdentityEnvironment } from './support/placeholder-identity-environment';
 
 interface RegisterResponseBody {
   id: string;
@@ -35,36 +42,67 @@ interface CurrentUserResponseBody {
   tier: string;
 }
 
+// This file sends OAuth requests, so it builds exactly one application:
+// Passport's global registry keeps the strategies of the last application
+// built.
 describe('Identity (e2e)', () => {
   let container: StartedPostgreSqlContainer;
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
+  let restoreEnvironment: () => void;
+  let controlledProviders: Record<ProviderName, ControlledOAuthProvider>;
+
+  // Nest passes a logger's context as the last argument.
+  const logMethod = () => jest.fn<void, unknown[]>();
+  const logger = {
+    log: logMethod(),
+    error: logMethod(),
+    warn: logMethod(),
+    debug: logMethod(),
+    verbose: logMethod(),
+    fatal: logMethod(),
+  } satisfies LoggerService;
+
+  const api = () => request(app.getHttpServer());
+  const { nextEmail, registerUser, verifiedUser } = identityUserFlows(
+    api,
+    'e2e-characterization',
+  );
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:17-alpine').start();
-    process.env.DATABASE_URL = container.getConnectionUri();
+    restoreEnvironment = applyPlaceholderIdentityEnvironment();
+    container = await startIdentityDatabase();
+    app = await createIdentityApp(container.getConnectionUri(), { logger });
+    controlledProviders = Object.fromEntries(
+      providerNames.map((name) => [name, ControlledOAuthProvider.attach(name)]),
+    ) as Record<ProviderName, ControlledOAuthProvider>;
+  }, 60000);
 
-    const identityLibDir = path.resolve(__dirname, '../../../libs/identity');
-    execSync(
-      'pnpm exec prisma db push --schema=./src/infrastructure/prisma/schema.prisma',
-      {
-        cwd: identityLibDir,
-        env: process.env,
-        stdio: 'inherit',
+  afterEach(() => {
+    Object.values(logger).forEach((method) => method.mockClear());
+
+    // Every provider is verified and reset, even after an earlier failure.
+    const failureMessages = Object.values(controlledProviders).flatMap(
+      (provider) => {
+        try {
+          provider.verifyAndReset();
+
+          return [];
+        } catch (error) {
+          return [error instanceof Error ? error.message : String(error)];
+        }
       },
     );
 
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ApiValidationPipe());
-    await app.init();
-  }, 60000);
+    if (failureMessages.length > 0) {
+      throw new Error(failureMessages.join('\n'));
+    }
+  });
 
   afterAll(async () => {
+    Object.values(controlledProviders).forEach((provider) => provider.detach());
     await app.close();
     await container.stop();
+    restoreEnvironment();
   });
 
   describe('register → verify → login', () => {
@@ -224,6 +262,293 @@ describe('Identity (e2e)', () => {
       const registerBody = registerRes.body as RegisterResponseBody;
 
       expect(registerBody.displayName).toBe(fiftyAstralChars);
+    });
+  });
+
+  // Today's behavior that the stable error envelope changes. Each test pins
+  // the current outcome so that the change is visible when it happens.
+  describe('characterization: current error behavior', () => {
+    let providerAccountCounter = 0;
+
+    const nextProviderAccountId = (): string => {
+      providerAccountCounter += 1;
+
+      return `provider-account-${providerAccountCounter}-${Date.now()}`;
+    };
+
+    const expectNoChallenge = (response: Response): void => {
+      expect(response.headers['www-authenticate']).toBeUndefined();
+    };
+
+    const expireVerificationToken = async (email: string): Promise<void> => {
+      const result = await container.exec([
+        'psql',
+        '-U',
+        container.getUsername(),
+        '-d',
+        container.getDatabase(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `UPDATE identity.users SET verification_token_expires_at = now() - interval '1 day' WHERE email = '${email}'`,
+      ]);
+
+      expect(result.exitCode).toBe(0);
+    };
+
+    const googleProfile = (profile: {
+      sub: string;
+      email?: string;
+      email_verified?: boolean;
+    }): ScriptedAnswer =>
+      jsonAnswer('GET', providerEndpoints.google.profile, 200, {
+        name: 'Ada Lovelace',
+        ...profile,
+      });
+
+    const googleSignIn = (profile: {
+      sub: string;
+      email: string;
+      email_verified: boolean;
+    }): ScriptedAnswer[] => [tokenGranted('google'), googleProfile(profile)];
+
+    const googleCallback = () =>
+      api().get('/auth/oauth/google/callback').query({ code: 'provider-code' });
+
+    // How each provider rejects an authorization code: Google answers 400
+    // with an OAuth error; GitHub answers 200 with an error and no token.
+    const codeRejection: Record<ProviderName, ScriptedAnswer> = {
+      google: jsonAnswer('POST', providerEndpoints.google.token, 400, {
+        error: 'invalid_grant',
+        error_description: 'Bad Request',
+      }),
+      github: {
+        method: 'POST',
+        url: providerEndpoints.github.token,
+        status: 200,
+        body: 'error=bad_verification_code&error_description=The+code+passed+is+incorrect+or+expired.',
+      },
+    };
+
+    describe('Verify Email', () => {
+      it('returns 500 without a token, logged by the framework at error', async () => {
+        await api().get('/auth/verify').expect(500);
+
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        expect(logger.error.mock.calls[0].at(-1)).toBe('ExceptionsHandler');
+      });
+
+      it('returns 400 for a repeated token', async () => {
+        await api().get('/auth/verify?token=first&token=second').expect(400);
+      });
+
+      it('returns 400 for an expired token', async () => {
+        const user = await registerUser();
+
+        await expireVerificationToken(user.email);
+
+        await api()
+          .get('/auth/verify')
+          .query({ token: user.verificationToken })
+          .expect(400);
+      });
+    });
+
+    describe('Register', () => {
+      it('returns 409 for a display name over 50 code points that request validation counts as 50 (variation selector)', async () => {
+        await api()
+          .post('/auth/register')
+          .send({
+            email: nextEmail(),
+            password: 'correct-horse-battery',
+            displayName: `${'A'.repeat(50)}️`,
+          })
+          .expect(409);
+      });
+    });
+
+    describe('401 responses carry no WWW-Authenticate challenge', () => {
+      it.each([
+        {
+          name: 'login with a wrong password',
+          perform: async () => {
+            const user = await verifiedUser();
+
+            return api()
+              .post('/auth/login')
+              .send({ email: user.email, password: 'a-different-password' });
+          },
+        },
+        {
+          name: 'refresh with an unknown refresh token',
+          perform: () =>
+            api()
+              .post('/auth/refresh')
+              .send({ refreshToken: 'unknown-refresh-token' }),
+        },
+        {
+          name: 'logout without an access token',
+          perform: () =>
+            api()
+              .post('/auth/logout')
+              .send({ refreshToken: 'any-refresh-token' }),
+        },
+        {
+          name: 'current user without an access token',
+          perform: () => api().get('/users/me'),
+        },
+      ])('$name', async ({ perform }) => {
+        const response = await perform();
+
+        expect(response.status).toBe(401);
+        expectNoChallenge(response);
+      });
+    });
+
+    describe.each(providerNames)('%s OAuth start', (provider) => {
+      const startPath = `/auth/oauth/${provider}`;
+      const tokenRequest = {
+        method: 'POST',
+        url: providerEndpoints[provider].token,
+      };
+
+      it('returns 401 for error=access_denied', async () => {
+        const response = await api()
+          .get(startPath)
+          .query({ error: 'access_denied' });
+
+        expect(response.status).toBe(401);
+        expectNoChallenge(response);
+      });
+
+      it('returns 500 for another provider error', async () => {
+        await api().get(startPath).query({ error: 'server_error' }).expect(500);
+      });
+
+      it('exchanges a code in the query with the provider', async () => {
+        controlledProviders[provider].script(codeRejection[provider]);
+
+        await api().get(startPath).query({ code: 'provider-code' }).expect(500);
+
+        expect(controlledProviders[provider].receivedRequests).toEqual([
+          expect.objectContaining(tokenRequest),
+        ]);
+      });
+
+      it('exchanges a code in the body with the provider', async () => {
+        controlledProviders[provider].script(codeRejection[provider]);
+
+        await api().get(startPath).send({ code: 'provider-code' }).expect(500);
+
+        expect(controlledProviders[provider].receivedRequests).toEqual([
+          expect.objectContaining(tokenRequest),
+        ]);
+      });
+    });
+
+    describe.each(providerNames)('%s OAuth callback', (provider) => {
+      const callbackPath = `/auth/oauth/${provider}/callback`;
+
+      it('redirects to the provider without a provider result', async () => {
+        const response = await api().get(callbackPath).expect(302);
+
+        // Only its presence is checked: the provider URL is never printed.
+        expect(typeof response.headers.location).toBe('string');
+      });
+
+      it('returns 500 when the provider rejects the code', async () => {
+        controlledProviders[provider].script(codeRejection[provider]);
+
+        await api()
+          .get(callbackPath)
+          .query({ code: 'provider-code' })
+          .expect(500);
+      });
+
+      it('returns 500 when the profile fetch fails', async () => {
+        controlledProviders[provider].script(tokenGranted(provider), {
+          method: 'GET',
+          url: providerEndpoints[provider].profile,
+          status: 500,
+          body: '',
+        });
+
+        await api()
+          .get(callbackPath)
+          .query({ code: 'provider-code' })
+          .expect(500);
+      });
+    });
+
+    describe('Google OAuth callback account linking', () => {
+      it('returns 500 for a profile without an email', async () => {
+        controlledProviders.google.script(
+          tokenGranted('google'),
+          googleProfile({ sub: nextProviderAccountId() }),
+        );
+
+        await googleCallback().expect(500);
+      });
+
+      it('returns 401 when the provider has not verified the email of an existing account', async () => {
+        const user = await verifiedUser();
+
+        controlledProviders.google.script(
+          ...googleSignIn({
+            sub: nextProviderAccountId(),
+            email: user.email,
+            email_verified: false,
+          }),
+        );
+
+        const response = await googleCallback();
+
+        expect(response.status).toBe(401);
+        expectNoChallenge(response);
+      });
+
+      it('returns 401 when the existing account has not verified its email', async () => {
+        const user = await registerUser();
+
+        controlledProviders.google.script(
+          ...googleSignIn({
+            sub: nextProviderAccountId(),
+            email: user.email,
+            email_verified: true,
+          }),
+        );
+
+        const response = await googleCallback();
+
+        expect(response.status).toBe(401);
+        expectNoChallenge(response);
+      });
+
+      it('returns 401 when the account is already linked to a different Google account', async () => {
+        const user = await verifiedUser();
+
+        controlledProviders.google.script(
+          ...googleSignIn({
+            sub: nextProviderAccountId(),
+            email: user.email,
+            email_verified: true,
+          }),
+        );
+        await googleCallback().expect(200);
+
+        controlledProviders.google.script(
+          ...googleSignIn({
+            sub: nextProviderAccountId(),
+            email: user.email,
+            email_verified: true,
+          }),
+        );
+
+        const response = await googleCallback();
+
+        expect(response.status).toBe(401);
+        expectNoChallenge(response);
+      });
     });
   });
 });
