@@ -7,6 +7,7 @@ import type { Response } from 'express';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
 import { InvalidCredentialsError } from '../../application/errors/invalid-credentials.error';
+import { RefreshTokenInvalidError } from '../../application/errors/refresh-token-invalid.error';
 import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import {
   identityErrorOutcomes,
@@ -23,6 +24,7 @@ import {
   VerificationTokenInvalidError,
   InvalidCredentialsError,
   EmailNotVerifiedError,
+  RefreshTokenInvalidError,
 )
 export class IdentityExceptionFilter implements ExceptionFilter {
   catch(exception: Error, host: ArgumentsHost): void {
@@ -45,6 +47,9 @@ function codeOf(exception: Error): IdentityErrorCode {
   }
   if (exception instanceof EmailNotVerifiedError) {
     return 'EMAIL_NOT_VERIFIED';
+  }
+  if (exception instanceof RefreshTokenInvalidError) {
+    return 'REFRESH_TOKEN_INVALID';
   }
   // Reached only if @Catch lists a type that has no code here.
   throw new Error(

@@ -340,26 +340,42 @@
             }
           },
           "401": {
-            "description": "The refresh token is missing, unknown, expired or revoked.",
+            "description": "The refresh token is unknown, expired, revoked or reused, or its user no longer exists.",
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "REFRESH_TOKEN_INVALID"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "REFRESH_TOKEN_INVALID": {
+                    "summary": "REFRESH_TOKEN_INVALID",
+                    "value": {
+                      "error": {
+                        "code": "REFRESH_TOKEN_INVALID",
+                        "message": "Refresh token is invalid or expired."
+                      }
+                    }
+                  }
                 }
               }
             }

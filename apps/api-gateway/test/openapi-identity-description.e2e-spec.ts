@@ -369,6 +369,12 @@ describe('Identity OpenAPI description (e2e)', () => {
         403,
         { EMAIL_NOT_VERIFIED: 'Email address is not verified.' },
       ],
+      [
+        'post',
+        '/auth/refresh',
+        401,
+        { REFRESH_TOKEN_INVALID: 'Refresh token is invalid or expired.' },
+      ],
     ];
 
     const isEnvelopeResponse = (method: string, path: string, status: number) =>
@@ -480,7 +486,13 @@ describe('Identity OpenAPI description (e2e)', () => {
       // Exact: the unverified email is no longer a 401 situation.
       ['post', '/auth/login', 401, /^The email or password is invalid\.$/],
       ['post', '/auth/login', 403, /not verified/i],
-      ['post', '/auth/refresh', 401, /revoked/i],
+      // Exact: a missing refresh token fails validation (400), not this 401.
+      [
+        'post',
+        '/auth/refresh',
+        401,
+        /^The refresh token is unknown, expired, revoked or reused, or its user no longer exists\.$/,
+      ],
       ['post', '/auth/logout', 401, /another user/i],
       ['get', '/auth/oauth/google/callback', 401, /safely linked/i],
       ['get', '/auth/oauth/github/callback', 401, /safely linked/i],

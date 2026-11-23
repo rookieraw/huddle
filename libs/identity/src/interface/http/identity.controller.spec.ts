@@ -214,17 +214,16 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to UnauthorizedException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const refreshTokenUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(new DomainError('Invalid refresh token')),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ refreshTokenUseCase });
 
       await expect(
         controller.refresh({ refreshToken: 'bad-token' }),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBe(unclassified);
     });
   });
 

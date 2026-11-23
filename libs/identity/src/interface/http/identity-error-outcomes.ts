@@ -22,6 +22,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.FORBIDDEN,
     message: 'Email address is not verified.',
   },
+  REFRESH_TOKEN_INVALID: {
+    status: HttpStatus.UNAUTHORIZED,
+    message: 'Refresh token is invalid or expired.',
+  },
 } as const;
 
 export type IdentityErrorCode = keyof typeof identityErrorOutcomes;

@@ -63,12 +63,10 @@ describe('Identity (e2e)', () => {
   } satisfies LoggerService;
 
   const api = () => request(app.getHttpServer());
-  const { nextEmail, registerUser, verifiedUser } = identityUserFlows(
-    api,
-    'e2e-characterization',
-  );
+  const { nextEmail, registerUser, verifiedUser, loggedInUser } =
+    identityUserFlows(api, 'e2e-characterization');
 
-  const expireVerificationToken = async (email: string): Promise<void> => {
+  const executeSql = async (statement: string): Promise<void> => {
     const result = await container.exec([
       'psql',
       '-U',
@@ -78,11 +76,21 @@ describe('Identity (e2e)', () => {
       '-v',
       'ON_ERROR_STOP=1',
       '-c',
-      `UPDATE identity.users SET verification_token_expires_at = now() - interval '1 day' WHERE email = '${email}'`,
+      statement,
     ]);
 
     expect(result.exitCode).toBe(0);
   };
+
+  const expireVerificationToken = (email: string): Promise<void> =>
+    executeSql(
+      `UPDATE identity.users SET verification_token_expires_at = now() - interval '1 day' WHERE email = '${email}'`,
+    );
+
+  const expireRefreshTokens = (userId: string): Promise<void> =>
+    executeSql(
+      `UPDATE identity.refresh_tokens SET expires_at = now() - interval '1 day' WHERE user_id = '${userId}'`,
+    );
 
   beforeAll(async () => {
     restoreEnvironment = applyPlaceholderIdentityEnvironment();
@@ -278,6 +286,56 @@ describe('Identity (e2e)', () => {
         error: {
           code: 'EMAIL_NOT_VERIFIED',
           message: 'Email address is not verified.',
+        },
+      });
+    });
+  });
+
+  describe('refresh token rejection', () => {
+    // A token whose user no longer exists is covered by the refresh use-case
+    // unit tests: deleting a user also deletes their refresh tokens.
+    it.each([
+      {
+        situation: 'an unknown token',
+        tokenOf: () => Promise.resolve('unknown-refresh-token'),
+      },
+      {
+        situation: 'an empty string',
+        tokenOf: () => Promise.resolve(''),
+      },
+      {
+        situation: 'an expired token',
+        tokenOf: async () => {
+          const user = await loggedInUser();
+
+          await expireRefreshTokens(user.id);
+
+          return user.refreshToken;
+        },
+      },
+      {
+        situation: 'a reused, already rotated token',
+        tokenOf: async () => {
+          const user = await loggedInUser();
+
+          await api()
+            .post('/auth/refresh')
+            .send({ refreshToken: user.refreshToken })
+            .expect(200);
+
+          return user.refreshToken;
+        },
+      },
+    ])('rejects $situation with REFRESH_TOKEN_INVALID', async ({ tokenOf }) => {
+      const response = await api()
+        .post('/auth/refresh')
+        .send({ refreshToken: await tokenOf() })
+        .expect(401);
+
+      expect(response.body).toEqual({
+        error: {
+          code: 'REFRESH_TOKEN_INVALID',
+          message: 'Refresh token is invalid or expired.',
         },
       });
     });

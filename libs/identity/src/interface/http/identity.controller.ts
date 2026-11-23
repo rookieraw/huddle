@@ -147,19 +147,19 @@ export class IdentityController {
   })
   @ApiIdentityErrorResponses({
     400: VALIDATION_FAILURE,
-    401: 'The refresh token is missing, unknown, expired or revoked.',
     500: UNEXPECTED_FAILURE,
   })
+  @ApiIdentityEnvelopeErrorResponses({
+    401: {
+      description:
+        'The refresh token is unknown, expired, revoked or reused, or its user no longer exists.',
+      codes: ['REFRESH_TOKEN_INVALID'],
+    },
+  })
   @HttpCode(HttpStatus.OK)
+  @UseFilters(new IdentityExceptionFilter())
   async refresh(@Body() dto: RefreshTokenDto) {
-    try {
-      return await this.refreshTokenUseCase.execute(dto.refreshToken);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new UnauthorizedException(error.message);
-      }
-      throw error;
-    }
+    return await this.refreshTokenUseCase.execute(dto.refreshToken);
   }
 
   @Post('logout')
