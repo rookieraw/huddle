@@ -14,6 +14,7 @@ export const healthyAgreementResponses = [
   'post /auth/login 200',
   'post /auth/login 400',
   'post /auth/login 401',
+  'post /auth/login 403',
   'post /auth/refresh 200',
   'post /auth/refresh 400',
   'post /auth/refresh 401',

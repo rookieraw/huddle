@@ -2,6 +2,7 @@ import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { InMemoryUserRepository } from '../../test-support/in-memory-user.repository';
+import { EmailNotVerifiedError } from '../errors/email-not-verified.error';
 import { LoginUserUseCase } from './login-user.use-case';
 
 async function createVerifiedUser(
@@ -98,7 +99,7 @@ describe('LoginUserUseCase', () => {
 
     await expect(
       useCase.execute('ada@example.com', 'correct-horse-battery'),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(EmailNotVerifiedError);
   });
 
   it('rejects login for an OAuth-only account', async () => {

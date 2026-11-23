@@ -230,6 +230,24 @@ describe('Identity (e2e)', () => {
     );
   });
 
+  describe('credential login rejection', () => {
+    it('rejects the correct password of an unverified email with EMAIL_NOT_VERIFIED', async () => {
+      const user = await registerUser();
+
+      const response = await api()
+        .post('/auth/login')
+        .send({ email: user.email, password: user.password })
+        .expect(403);
+
+      expect(response.body).toEqual({
+        error: {
+          code: 'EMAIL_NOT_VERIFIED',
+          message: 'Email address is not verified.',
+        },
+      });
+    });
+  });
+
   describe('input validation', () => {
     it('rejects a malformed email with 400, proving ValidationPipe is wired', async () => {
       await request(app.getHttpServer())

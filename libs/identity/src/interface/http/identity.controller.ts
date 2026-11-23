@@ -115,10 +115,17 @@ export class IdentityController {
   })
   @ApiIdentityErrorResponses({
     400: VALIDATION_FAILURE,
-    401: 'The email or password is invalid, or the email is not verified.',
+    401: 'The email or password is invalid.',
     500: UNEXPECTED_FAILURE,
   })
+  @ApiIdentityEnvelopeErrorResponses({
+    403: {
+      description: 'The password is correct, but the email is not verified.',
+      codes: ['EMAIL_NOT_VERIFIED'],
+    },
+  })
   @HttpCode(HttpStatus.OK)
+  @UseFilters(new IdentityExceptionFilter())
   async login(@Body() dto: LoginUserDto) {
     try {
       const user = await this.loginUserUseCase.execute(dto.email, dto.password);

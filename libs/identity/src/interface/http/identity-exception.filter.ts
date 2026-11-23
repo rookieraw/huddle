@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
+import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
 import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import {
   identityErrorOutcomes,
@@ -16,19 +17,34 @@ import {
  * have been migrated to it. Errors of any other type are not caught here and
  * keep their current framework handling.
  */
-@Catch(EmailAlreadyRegisteredError, VerificationTokenInvalidError)
+@Catch(
+  EmailAlreadyRegisteredError,
+  VerificationTokenInvalidError,
+  EmailNotVerifiedError,
+)
 export class IdentityExceptionFilter implements ExceptionFilter {
-  catch(
-    exception: EmailAlreadyRegisteredError | VerificationTokenInvalidError,
-    host: ArgumentsHost,
-  ): void {
+  catch(exception: Error, host: ArgumentsHost): void {
     writeErrorResponse(
       host.switchToHttp().getResponse<Response>(),
-      exception instanceof EmailAlreadyRegisteredError
-        ? 'EMAIL_ALREADY_REGISTERED'
-        : 'VERIFICATION_TOKEN_INVALID',
+      codeOf(exception),
     );
   }
+}
+
+function codeOf(exception: Error): IdentityErrorCode {
+  if (exception instanceof EmailAlreadyRegisteredError) {
+    return 'EMAIL_ALREADY_REGISTERED';
+  }
+  if (exception instanceof VerificationTokenInvalidError) {
+    return 'VERIFICATION_TOKEN_INVALID';
+  }
+  if (exception instanceof EmailNotVerifiedError) {
+    return 'EMAIL_NOT_VERIFIED';
+  }
+  // Reached only if @Catch lists a type that has no code here.
+  throw new Error(
+    `IdentityExceptionFilter caught an error it has no code for: ${exception.name}`,
+  );
 }
 
 function writeErrorResponse(response: Response, code: IdentityErrorCode): void {

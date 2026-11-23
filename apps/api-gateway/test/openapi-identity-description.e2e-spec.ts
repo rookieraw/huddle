@@ -326,7 +326,7 @@ describe('Identity OpenAPI description (e2e)', () => {
     const errorStatuses: Array<[string, string, number[]]> = [
       ['post', '/auth/register', [400, 409, 500]],
       ['get', '/auth/verify', [400, 500]],
-      ['post', '/auth/login', [400, 401, 500]],
+      ['post', '/auth/login', [400, 401, 403, 500]],
       ['post', '/auth/refresh', [400, 401, 500]],
       ['post', '/auth/logout', [400, 401, 500]],
       ['get', '/auth/oauth/google', []],
@@ -356,6 +356,12 @@ describe('Identity OpenAPI description (e2e)', () => {
           VERIFICATION_TOKEN_INVALID:
             'Verification token is invalid or expired.',
         },
+      ],
+      [
+        'post',
+        '/auth/login',
+        403,
+        { EMAIL_NOT_VERIFIED: 'Email address is not verified.' },
       ],
     ];
 
@@ -465,7 +471,9 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['post', '/auth/register', 409, /already registered/i],
       ['post', '/auth/register', 500, /unexpected/i],
       ['get', '/auth/verify', 400, /invalid or expired/i],
-      ['post', '/auth/login', 401, /not verified/i],
+      // Exact: the unverified email is no longer a 401 situation.
+      ['post', '/auth/login', 401, /^The email or password is invalid\.$/],
+      ['post', '/auth/login', 403, /not verified/i],
       ['post', '/auth/refresh', 401, /revoked/i],
       ['post', '/auth/logout', 401, /another user/i],
       ['get', '/auth/oauth/google/callback', 401, /safely linked/i],

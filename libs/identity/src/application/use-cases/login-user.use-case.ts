@@ -1,5 +1,6 @@
 import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
+import { EmailNotVerifiedError } from '../errors/email-not-verified.error';
 import { UserRepository } from '../ports/user.repository.port';
 
 export class LoginUserUseCase {
@@ -17,7 +18,7 @@ export class LoginUserUseCase {
     }
 
     if (!user.isEmailVerified()) {
-      throw new DomainError('Email not verified');
+      throw new EmailNotVerifiedError();
     }
 
     return user;

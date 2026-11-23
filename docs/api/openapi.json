@@ -176,7 +176,7 @@
             }
           },
           "401": {
-            "description": "The email or password is invalid, or the email is not verified.",
+            "description": "The email or password is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -196,6 +196,47 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is correct, but the email is not verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "EMAIL_NOT_VERIFIED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "EMAIL_NOT_VERIFIED": {
+                    "summary": "EMAIL_NOT_VERIFIED",
+                    "value": {
+                      "error": {
+                        "code": "EMAIL_NOT_VERIFIED",
+                        "message": "Email address is not verified."
+                      }
+                    }
+                  }
                 }
               }
             }

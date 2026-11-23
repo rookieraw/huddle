@@ -184,7 +184,7 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
       name: 'login rejects an email that is not verified',
       method: 'post',
       template: '/auth/login',
-      status: 401,
+      status: 403,
       perform: async () => {
         const user = await registerUser();
 
