@@ -231,6 +231,41 @@ describe('Identity (e2e)', () => {
   });
 
   describe('credential login rejection', () => {
+    // An unknown email and a wrong password get the same body. An account
+    // without a password is covered by the login use-case unit tests.
+    it.each([
+      {
+        situation: 'an unknown email',
+        credentialsOf: () =>
+          Promise.resolve({
+            email: nextEmail(),
+            password: 'correct-horse-battery',
+          }),
+      },
+      {
+        situation: 'a wrong password',
+        credentialsOf: async () => ({
+          email: (await verifiedUser()).email,
+          password: 'a-different-password',
+        }),
+      },
+    ])(
+      'rejects $situation with INVALID_CREDENTIALS',
+      async ({ credentialsOf }) => {
+        const response = await api()
+          .post('/auth/login')
+          .send(await credentialsOf())
+          .expect(401);
+
+        expect(response.body).toEqual({
+          error: {
+            code: 'INVALID_CREDENTIALS',
+            message: 'Email or password is invalid.',
+          },
+        });
+      },
+    );
+
     it('rejects the correct password of an unverified email with EMAIL_NOT_VERIFIED', async () => {
       const user = await registerUser();
 

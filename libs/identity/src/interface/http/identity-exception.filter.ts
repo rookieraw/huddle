@@ -6,6 +6,7 @@ import {
 import type { Response } from 'express';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
+import { InvalidCredentialsError } from '../../application/errors/invalid-credentials.error';
 import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import {
   identityErrorOutcomes,
@@ -20,6 +21,7 @@ import {
 @Catch(
   EmailAlreadyRegisteredError,
   VerificationTokenInvalidError,
+  InvalidCredentialsError,
   EmailNotVerifiedError,
 )
 export class IdentityExceptionFilter implements ExceptionFilter {
@@ -37,6 +39,9 @@ function codeOf(exception: Error): IdentityErrorCode {
   }
   if (exception instanceof VerificationTokenInvalidError) {
     return 'VERIFICATION_TOKEN_INVALID';
+  }
+  if (exception instanceof InvalidCredentialsError) {
+    return 'INVALID_CREDENTIALS';
   }
   if (exception instanceof EmailNotVerifiedError) {
     return 'EMAIL_NOT_VERIFIED';

@@ -1,8 +1,8 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { InMemoryUserRepository } from '../../test-support/in-memory-user.repository';
 import { EmailNotVerifiedError } from '../errors/email-not-verified.error';
+import { InvalidCredentialsError } from '../errors/invalid-credentials.error';
 import { LoginUserUseCase } from './login-user.use-case';
 
 async function createVerifiedUser(
@@ -44,7 +44,7 @@ describe('LoginUserUseCase', () => {
 
     await expect(
       useCase.execute('nobody@example.com', 'whatever-password'),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(InvalidCredentialsError);
   });
 
   it('rejects an incorrect password', async () => {
@@ -58,10 +58,10 @@ describe('LoginUserUseCase', () => {
 
     await expect(
       useCase.execute('ada@example.com', 'wrong-password'),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(InvalidCredentialsError);
   });
 
-  it('uses the same error message for a missing email and a wrong password', async () => {
+  it('rejects a missing email and a wrong password with the same error', async () => {
     const repository = new InMemoryUserRepository();
     await createVerifiedUser(
       repository,
@@ -79,11 +79,11 @@ describe('LoginUserUseCase', () => {
       'wrong-password',
     );
 
-    await expect(missingEmailAttempt).rejects.toThrow(
-      'Invalid email or password',
+    await expect(missingEmailAttempt).rejects.toBeInstanceOf(
+      InvalidCredentialsError,
     );
-    await expect(wrongPasswordAttempt).rejects.toThrow(
-      'Invalid email or password',
+    await expect(wrongPasswordAttempt).rejects.toBeInstanceOf(
+      InvalidCredentialsError,
     );
   });
 
@@ -114,6 +114,6 @@ describe('LoginUserUseCase', () => {
 
     await expect(
       useCase.execute('ada@example.com', 'any-password'),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(InvalidCredentialsError);
   });
 });

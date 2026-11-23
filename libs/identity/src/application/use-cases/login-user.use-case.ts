@@ -1,6 +1,6 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { EmailNotVerifiedError } from '../errors/email-not-verified.error';
+import { InvalidCredentialsError } from '../errors/invalid-credentials.error';
 import { UserRepository } from '../ports/user.repository.port';
 
 export class LoginUserUseCase {
@@ -9,12 +9,12 @@ export class LoginUserUseCase {
   async execute(email: string, plainPassword: string): Promise<User> {
     const user = await this.userRepository.findByEmail(email);
     if (!user) {
-      throw new DomainError('Invalid email or password');
+      throw new InvalidCredentialsError();
     }
 
     const isPasswordValid = await user.verifyPassword(plainPassword);
     if (!isPasswordValid) {
-      throw new DomainError('Invalid email or password');
+      throw new InvalidCredentialsError();
     }
 
     if (!user.isEmailVerified()) {

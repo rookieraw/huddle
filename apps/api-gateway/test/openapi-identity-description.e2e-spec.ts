@@ -360,6 +360,12 @@ describe('Identity OpenAPI description (e2e)', () => {
       [
         'post',
         '/auth/login',
+        401,
+        { INVALID_CREDENTIALS: 'Email or password is invalid.' },
+      ],
+      [
+        'post',
+        '/auth/login',
         403,
         { EMAIL_NOT_VERIFIED: 'Email address is not verified.' },
       ],

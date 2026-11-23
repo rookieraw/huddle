@@ -14,6 +14,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.BAD_REQUEST,
     message: 'Verification token is invalid or expired.',
   },
+  INVALID_CREDENTIALS: {
+    status: HttpStatus.UNAUTHORIZED,
+    message: 'Email or password is invalid.',
+  },
   EMAIL_NOT_VERIFIED: {
     status: HttpStatus.FORBIDDEN,
     message: 'Email address is not verified.',

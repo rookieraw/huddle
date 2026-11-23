@@ -155,17 +155,16 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to UnauthorizedException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const loginUserUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(new DomainError('Invalid email or password')),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ loginUserUseCase });
 
       await expect(
         controller.login({ email: 'ada@example.com', password: 'wrong' }),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBe(unclassified);
     });
   });
 
