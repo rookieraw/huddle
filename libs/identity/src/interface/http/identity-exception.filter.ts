@@ -1,5 +1,6 @@
 import {
   Catch,
+  HttpStatus,
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { InvalidCredentialsError } from '../../application/errors/invalid-creden
 import { RefreshTokenInvalidError } from '../../application/errors/refresh-token-invalid.error';
 import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import {
+  bearerChallenge,
   identityErrorOutcomes,
   type IdentityErrorCode,
 } from './identity-error-outcomes';
@@ -65,5 +67,8 @@ function codeOf(exception: Error): IdentityErrorCode {
 function writeErrorResponse(response: Response, code: IdentityErrorCode): void {
   const { status, message } = identityErrorOutcomes[code];
 
+  if (status === HttpStatus.UNAUTHORIZED) {
+    response.setHeader('WWW-Authenticate', bearerChallenge);
+  }
   response.status(status).json({ error: { code, message } });
 }

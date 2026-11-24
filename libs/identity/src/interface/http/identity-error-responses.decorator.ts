@@ -1,7 +1,8 @@
-import { applyDecorators } from '@nestjs/common';
+import { applyDecorators, HttpStatus } from '@nestjs/common';
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
 import { TransitionalIdentityErrorDto } from './dto/transitional-identity-error.dto';
 import {
+  bearerChallenge,
   identityErrorOutcomes,
   type IdentityErrorCode,
 } from './identity-error-outcomes';
@@ -58,6 +59,14 @@ export function ApiIdentityEnvelopeErrorResponses(
       ApiResponse({
         status: Number(status),
         description,
+        ...(Number(status) === HttpStatus.UNAUTHORIZED && {
+          headers: {
+            'WWW-Authenticate': {
+              description: 'The authentication challenge.',
+              schema: { type: 'string', enum: [bearerChallenge] },
+            },
+          },
+        }),
         examples: Object.fromEntries(
           codes.map((code) => [
             code,

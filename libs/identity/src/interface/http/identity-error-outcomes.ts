@@ -33,3 +33,9 @@ export const identityErrorOutcomes = {
 } as const;
 
 export type IdentityErrorCode = keyof typeof identityErrorOutcomes;
+
+/**
+ * The challenge every 401 carries in WWW-Authenticate. The exception filter
+ * sends it, and the documentation lists it.
+ */
+export const bearerChallenge = 'Bearer realm="huddle"';

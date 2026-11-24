@@ -446,6 +446,39 @@ describe('Identity OpenAPI description (e2e)', () => {
       },
     );
 
+    const isUnauthorized = ([, , status]: [
+      string,
+      string,
+      number,
+      Record<string, string>,
+    ]) => status === 401;
+
+    it.each(envelopeResponses.filter(isUnauthorized))(
+      'lists the Bearer challenge header on %s %s %i',
+      (method, path, status) => {
+        const header = responseOf(method, path, status)?.headers?.[
+          'WWW-Authenticate'
+        ];
+
+        expect(header?.description).toEqual(
+          expect.stringMatching(/challenge/i),
+        );
+        expect(header?.schema).toEqual({
+          type: 'string',
+          enum: ['Bearer realm="huddle"'],
+        });
+        expect(header).not.toHaveProperty('example');
+      },
+    );
+
+    // A guard rather than RED evidence: only a 401 carries the challenge.
+    it.each(envelopeResponses.filter((entry) => !isUnauthorized(entry)))(
+      'lists no response header on %s %s %i',
+      (method, path, status) => {
+        expect(responseOf(method, path, status)?.headers).toBeUndefined();
+      },
+    );
+
     it.each(errorStatuses)(
       'describes exactly the contract error statuses for %s %s',
       (method, path, statuses) => {

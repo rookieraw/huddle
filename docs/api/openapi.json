@@ -177,6 +177,17 @@
           },
           "401": {
             "description": "The email or password is invalid.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -341,6 +352,17 @@
           },
           "401": {
             "description": "The refresh token is unknown, expired, revoked or reused, or its user no longer exists.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

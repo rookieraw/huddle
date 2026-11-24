@@ -258,7 +258,7 @@ describe('Identity (e2e)', () => {
         }),
       },
     ])(
-      'rejects $situation with INVALID_CREDENTIALS',
+      'rejects $situation with INVALID_CREDENTIALS and a Bearer challenge',
       async ({ credentialsOf }) => {
         const response = await api()
           .post('/auth/login')
@@ -271,6 +271,9 @@ describe('Identity (e2e)', () => {
             message: 'Email or password is invalid.',
           },
         });
+        expect(response.headers['www-authenticate']).toBe(
+          'Bearer realm="huddle"',
+        );
       },
     );
 
@@ -288,6 +291,8 @@ describe('Identity (e2e)', () => {
           message: 'Email address is not verified.',
         },
       });
+      // A guard rather than RED evidence: only a 401 carries the challenge.
+      expect(response.headers['www-authenticate']).toBeUndefined();
     });
   });
 
@@ -326,19 +331,25 @@ describe('Identity (e2e)', () => {
           return user.refreshToken;
         },
       },
-    ])('rejects $situation with REFRESH_TOKEN_INVALID', async ({ tokenOf }) => {
-      const response = await api()
-        .post('/auth/refresh')
-        .send({ refreshToken: await tokenOf() })
-        .expect(401);
+    ])(
+      'rejects $situation with REFRESH_TOKEN_INVALID and a Bearer challenge',
+      async ({ tokenOf }) => {
+        const response = await api()
+          .post('/auth/refresh')
+          .send({ refreshToken: await tokenOf() })
+          .expect(401);
 
-      expect(response.body).toEqual({
-        error: {
-          code: 'REFRESH_TOKEN_INVALID',
-          message: 'Refresh token is invalid or expired.',
-        },
-      });
-    });
+        expect(response.body).toEqual({
+          error: {
+            code: 'REFRESH_TOKEN_INVALID',
+            message: 'Refresh token is invalid or expired.',
+          },
+        });
+        expect(response.headers['www-authenticate']).toBe(
+          'Bearer realm="huddle"',
+        );
+      },
+    );
   });
 
   describe('logout rejection', () => {
@@ -537,23 +548,6 @@ describe('Identity (e2e)', () => {
 
     describe('401 responses carry no WWW-Authenticate challenge', () => {
       it.each([
-        {
-          name: 'login with a wrong password',
-          perform: async () => {
-            const user = await verifiedUser();
-
-            return api()
-              .post('/auth/login')
-              .send({ email: user.email, password: 'a-different-password' });
-          },
-        },
-        {
-          name: 'refresh with an unknown refresh token',
-          perform: () =>
-            api()
-              .post('/auth/refresh')
-              .send({ refreshToken: 'unknown-refresh-token' }),
-        },
         {
           name: 'logout without an access token',
           perform: () =>
