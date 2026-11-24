@@ -479,25 +479,52 @@
           },
           "401": {
             "description": "The access token is missing or unusable.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "AUTHENTICATION_REQUIRED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "AUTHENTICATION_REQUIRED",
+                    "value": {
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "Authentication is required."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -888,25 +915,52 @@
           },
           "401": {
             "description": "The access token is missing, invalid or expired.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "AUTHENTICATION_REQUIRED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "AUTHENTICATION_REQUIRED",
+                    "value": {
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "Authentication is required."
+                      }
+                    }
+                  }
                 }
               }
             }

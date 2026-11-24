@@ -376,6 +376,18 @@ describe('Identity OpenAPI description (e2e)', () => {
         { REFRESH_TOKEN_INVALID: 'Refresh token is invalid or expired.' },
       ],
       ['post', '/auth/logout', 403, { FORBIDDEN: 'Access is not allowed.' }],
+      [
+        'post',
+        '/auth/logout',
+        401,
+        { AUTHENTICATION_REQUIRED: 'Authentication is required.' },
+      ],
+      [
+        'get',
+        '/users/me',
+        401,
+        { AUTHENTICATION_REQUIRED: 'Authentication is required.' },
+      ],
     ];
 
     const isEnvelopeResponse = (method: string, path: string, status: number) =>

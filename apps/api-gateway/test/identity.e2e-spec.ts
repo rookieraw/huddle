@@ -1,5 +1,6 @@
 import { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { LoggerService } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request, { Response } from 'supertest';
 import {
@@ -375,6 +376,88 @@ describe('Identity (e2e)', () => {
     });
   });
 
+  describe('access token rejection', () => {
+    const signedToken = (payload: Record<string, unknown>): string =>
+      new JwtService({ secret: process.env.JWT_SECRET }).sign(payload);
+    const principal = { sub: 'user-id', email: 'ada@example.com' };
+
+    const accessTokens = [
+      { situation: 'no access token', authorizationOf: () => undefined },
+      {
+        situation: 'a malformed access token',
+        authorizationOf: () => 'Bearer not-a-jwt',
+      },
+      {
+        situation: 'an expired access token',
+        authorizationOf: () =>
+          `Bearer ${signedToken({
+            ...principal,
+            tokenType: 'access',
+            exp: Math.floor(Date.now() / 1000) - 60,
+          })}`,
+      },
+      {
+        situation: 'a token that is not an access token',
+        authorizationOf: () =>
+          `Bearer ${signedToken({ ...principal, tokenType: 'refresh' })}`,
+      },
+    ];
+    // The operations that require an access token.
+    const guardedOperations = [
+      {
+        operation: 'Logout',
+        requestOf: () =>
+          api()
+            .post('/auth/logout')
+            .send({ refreshToken: 'any-refresh-token' }),
+      },
+      {
+        operation: 'Get Current User',
+        requestOf: () => api().get('/users/me'),
+      },
+    ];
+
+    it.each(
+      guardedOperations.flatMap((guardedOperation) =>
+        accessTokens.map((accessToken) => ({
+          ...guardedOperation,
+          ...accessToken,
+        })),
+      ),
+    )(
+      'rejects $operation with $situation with AUTHENTICATION_REQUIRED and a Bearer challenge',
+      async ({ requestOf, authorizationOf }) => {
+        const authorization = authorizationOf();
+        const pending = requestOf();
+
+        const response = await (
+          authorization ? pending.set('Authorization', authorization) : pending
+        ).expect(401);
+
+        expect(response.body).toEqual({
+          error: {
+            code: 'AUTHENTICATION_REQUIRED',
+            message: 'Authentication is required.',
+          },
+        });
+        expect(response.headers['www-authenticate']).toBe(
+          'Bearer realm="huddle"',
+        );
+      },
+    );
+
+    it('rejects logout without an access token before validating the body, with AUTHENTICATION_REQUIRED', async () => {
+      const response = await api().post('/auth/logout').send({}).expect(401);
+
+      expect(response.body).toEqual({
+        error: {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication is required.',
+        },
+      });
+    });
+  });
+
   describe('input validation', () => {
     it('rejects a malformed email with 400, proving ValidationPipe is wired', async () => {
       await request(app.getHttpServer())
@@ -543,27 +626,6 @@ describe('Identity (e2e)', () => {
             displayName: `${'A'.repeat(50)}️`,
           })
           .expect(409);
-      });
-    });
-
-    describe('401 responses carry no WWW-Authenticate challenge', () => {
-      it.each([
-        {
-          name: 'logout without an access token',
-          perform: () =>
-            api()
-              .post('/auth/logout')
-              .send({ refreshToken: 'any-refresh-token' }),
-        },
-        {
-          name: 'current user without an access token',
-          perform: () => api().get('/users/me'),
-        },
-      ])('$name', async ({ perform }) => {
-        const response = await perform();
-
-        expect(response.status).toBe(401);
-        expectNoChallenge(response);
       });
     });
 

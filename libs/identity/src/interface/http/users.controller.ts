@@ -1,4 +1,4 @@
-import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Req, UseFilters, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -9,9 +9,11 @@ import type { Request } from 'express';
 import { JwtAuthGuard } from '../../infrastructure/passport/jwt-auth.guard';
 import { CurrentUserDto } from './dto/current-user.dto';
 import {
+  ApiIdentityEnvelopeErrorResponses,
   ApiIdentityErrorResponses,
   UNEXPECTED_FAILURE,
 } from './identity-error-responses.decorator';
+import { IdentityExceptionFilter } from './identity-exception.filter';
 import { AuthenticatedUser } from '../../infrastructure/passport/jwt.strategy';
 
 @Controller('users')
@@ -28,10 +30,16 @@ export class UsersController {
     description: 'The authenticated user.',
   })
   @ApiIdentityErrorResponses({
-    401: 'The access token is missing, invalid or expired.',
     500: UNEXPECTED_FAILURE,
   })
+  @ApiIdentityEnvelopeErrorResponses({
+    401: {
+      description: 'The access token is missing, invalid or expired.',
+      codes: ['AUTHENTICATION_REQUIRED'],
+    },
+  })
   @UseGuards(JwtAuthGuard)
+  @UseFilters(new IdentityExceptionFilter())
   me(@Req() req: Request) {
     const user = req.user as AuthenticatedUser;
     return {

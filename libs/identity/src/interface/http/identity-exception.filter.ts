@@ -5,6 +5,7 @@ import {
   type ExceptionFilter,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { AuthenticationRequiredError } from '../../application/errors/authentication-required.error';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
 import { ForbiddenError } from '../../application/errors/forbidden.error';
@@ -28,6 +29,7 @@ import {
   InvalidCredentialsError,
   EmailNotVerifiedError,
   RefreshTokenInvalidError,
+  AuthenticationRequiredError,
   ForbiddenError,
 )
 export class IdentityExceptionFilter implements ExceptionFilter {
@@ -54,6 +56,9 @@ function codeOf(exception: Error): IdentityErrorCode {
   }
   if (exception instanceof RefreshTokenInvalidError) {
     return 'REFRESH_TOKEN_INVALID';
+  }
+  if (exception instanceof AuthenticationRequiredError) {
+    return 'AUTHENTICATION_REQUIRED';
   }
   if (exception instanceof ForbiddenError) {
     return 'FORBIDDEN';

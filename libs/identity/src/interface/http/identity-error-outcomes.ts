@@ -26,6 +26,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.UNAUTHORIZED,
     message: 'Refresh token is invalid or expired.',
   },
+  AUTHENTICATION_REQUIRED: {
+    status: HttpStatus.UNAUTHORIZED,
+    message: 'Authentication is required.',
+  },
   FORBIDDEN: {
     status: HttpStatus.FORBIDDEN,
     message: 'Access is not allowed.',

@@ -1,5 +1,5 @@
-import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuthenticationRequiredError } from '../../application/errors/authentication-required.error';
 import { JwtStrategy } from './jwt.strategy';
 
 function buildConfigService(secret = 'test-jwt-secret'): ConfigService {
@@ -39,7 +39,9 @@ describe('JwtStrategy', () => {
 
     const validation = strategy.validate(unsupportedPayload);
 
-    await expect(validation).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(validation).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
   });
 
   it('rejects a decoded payload that is missing its token type', async () => {
@@ -51,7 +53,9 @@ describe('JwtStrategy', () => {
 
     const validation = strategy.validate(payloadWithoutType);
 
-    await expect(validation).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(validation).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
   });
 
   it('rejects a decoded access-token payload that is missing its subject', async () => {
@@ -63,7 +67,9 @@ describe('JwtStrategy', () => {
 
     const validation = strategy.validate(payloadWithoutSubject);
 
-    await expect(validation).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(validation).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
   });
 
   it('rejects a decoded access-token payload with a non-string subject', async () => {
@@ -76,7 +82,9 @@ describe('JwtStrategy', () => {
 
     const validation = strategy.validate(payloadWithInvalidSubject);
 
-    await expect(validation).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(validation).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
   });
 
   it('rejects a decoded access-token payload that is missing its email', async () => {
@@ -88,7 +96,9 @@ describe('JwtStrategy', () => {
 
     const validation = strategy.validate(payloadWithoutEmail);
 
-    await expect(validation).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(validation).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
   });
 
   it('rejects a decoded access-token payload with a non-string email', async () => {
@@ -101,6 +111,8 @@ describe('JwtStrategy', () => {
 
     const validation = strategy.validate(payloadWithInvalidEmail);
 
-    await expect(validation).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(validation).rejects.toBeInstanceOf(
+      AuthenticationRequiredError,
+    );
   });
 });

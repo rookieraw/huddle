@@ -170,10 +170,13 @@ export class IdentityController {
   })
   @ApiIdentityErrorResponses({
     400: VALIDATION_FAILURE,
-    401: 'The access token is missing or unusable.',
     500: UNEXPECTED_FAILURE,
   })
   @ApiIdentityEnvelopeErrorResponses({
+    401: {
+      description: 'The access token is missing or unusable.',
+      codes: ['AUTHENTICATION_REQUIRED'],
+    },
     403: {
       description:
         'The refresh token belongs to another user, and it is not revoked.',
