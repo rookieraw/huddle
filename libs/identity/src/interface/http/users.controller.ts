@@ -1,4 +1,4 @@
-import { Controller, Get, Req, UseFilters, UseGuards } from '@nestjs/common';
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -13,7 +13,7 @@ import {
   ApiIdentityErrorResponses,
   UNEXPECTED_FAILURE,
 } from './identity-error-responses.decorator';
-import { IdentityExceptionFilter } from './identity-exception.filter';
+import { IdentityErrorHandling } from './identity-error-handling.decorator';
 import { AuthenticatedUser } from '../../infrastructure/passport/jwt.strategy';
 
 @Controller('users')
@@ -39,7 +39,7 @@ export class UsersController {
     },
   })
   @UseGuards(JwtAuthGuard)
-  @UseFilters(new IdentityExceptionFilter())
+  @IdentityErrorHandling()
   me(@Req() req: Request) {
     const user = req.user as AuthenticatedUser;
     return {

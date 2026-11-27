@@ -34,20 +34,72 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_email": {
+                    "summary": "VALIDATION_FAILED (email)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "email",
+                            "message": "email must be a valid email address."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "VALIDATION_FAILED_password": {
+                    "summary": "VALIDATION_FAILED (password)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "password",
+                            "message": "password must be a string of at least 8 characters."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "VALIDATION_FAILED_displayName": {
+                    "summary": "VALIDATION_FAILED (displayName)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "displayName",
+                            "message": "displayName must have 1 to 50 characters after trimming."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -157,20 +209,57 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_email": {
+                    "summary": "VALIDATION_FAILED (email)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "email",
+                            "message": "email must be a valid email address."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "VALIDATION_FAILED_password": {
+                    "summary": "VALIDATION_FAILED (password)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "password",
+                            "message": "password must be a string."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -332,20 +421,42 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_refreshToken": {
+                    "summary": "VALIDATION_FAILED (refreshToken)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "refreshToken",
+                            "message": "refreshToken must be a string."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -459,20 +570,42 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_refreshToken": {
+                    "summary": "VALIDATION_FAILED (refreshToken)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "refreshToken",
+                            "message": "refreshToken must be a string."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }

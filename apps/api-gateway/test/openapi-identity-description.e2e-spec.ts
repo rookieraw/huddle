@@ -337,11 +337,56 @@ describe('Identity OpenAPI description (e2e)', () => {
     ];
 
     // Responses that already use the stable application error envelope, with
-    // their codes and fixed messages. Every other error response is still
-    // transitional.
-    const envelopeResponses: Array<
-      [string, string, number, Record<string, string>]
-    > = [
+    // their codes and fixed messages, and for VALIDATION_FAILED the detail
+    // message of each field in table order. Every other error response is
+    // still transitional.
+    type EnvelopeResponse = [
+      string,
+      string,
+      number,
+      Record<string, string>,
+      Record<string, string>?,
+    ];
+    const validationFailed = {
+      VALIDATION_FAILED: 'Request validation failed.',
+    };
+    const envelopeResponses: EnvelopeResponse[] = [
+      [
+        'post',
+        '/auth/register',
+        400,
+        validationFailed,
+        {
+          email: 'email must be a valid email address.',
+          password: 'password must be a string of at least 8 characters.',
+          displayName:
+            'displayName must have 1 to 50 characters after trimming.',
+        },
+      ],
+      [
+        'post',
+        '/auth/login',
+        400,
+        validationFailed,
+        {
+          email: 'email must be a valid email address.',
+          password: 'password must be a string.',
+        },
+      ],
+      [
+        'post',
+        '/auth/refresh',
+        400,
+        validationFailed,
+        { refreshToken: 'refreshToken must be a string.' },
+      ],
+      [
+        'post',
+        '/auth/logout',
+        400,
+        validationFailed,
+        { refreshToken: 'refreshToken must be a string.' },
+      ],
       [
         'post',
         '/auth/register',
@@ -442,8 +487,8 @@ describe('Identity OpenAPI description (e2e)', () => {
     );
 
     it.each(envelopeResponses)(
-      'gives %s %s %i one example per code, with its fixed message',
-      (method, path, status, messages) => {
+      'gives %s %s %i one example per code, and per validation field, with fixed messages',
+      (method, path, status, messages, details = {}) => {
         const media = responseOf(method, path, status)?.content?.[
           'application/json'
         ] as { examples?: Record<string, { value?: unknown }> } | undefined;
@@ -451,19 +496,22 @@ describe('Identity OpenAPI description (e2e)', () => {
         expect(
           Object.values(media?.examples ?? {}).map((example) => example.value),
         ).toEqual(
-          Object.entries(messages).map(([code, message]) => ({
-            error: { code, message },
-          })),
+          Object.entries(messages).flatMap(([code, message]) =>
+            code === 'VALIDATION_FAILED'
+              ? Object.entries(details).map(([field, detail]) => ({
+                  error: {
+                    code,
+                    message,
+                    details: [{ field, message: detail }],
+                  },
+                }))
+              : [{ error: { code, message } }],
+          ),
         );
       },
     );
 
-    const isUnauthorized = ([, , status]: [
-      string,
-      string,
-      number,
-      Record<string, string>,
-    ]) => status === 401;
+    const isUnauthorized = ([, , status]: EnvelopeResponse) => status === 401;
 
     it.each(envelopeResponses.filter(isUnauthorized))(
       'lists the Bearer challenge header on %s %s %i',

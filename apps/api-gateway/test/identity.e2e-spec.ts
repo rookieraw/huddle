@@ -459,64 +459,118 @@ describe('Identity (e2e)', () => {
   });
 
   describe('input validation', () => {
-    it('rejects a malformed email with 400, proving ValidationPipe is wired', async () => {
-      await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({
-          email: 'not-an-email',
+    const validationFailure = (
+      details: Array<{ field: string; message: string }>,
+    ) => ({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'Request validation failed.',
+        details,
+      },
+    });
+    const registerDetails: Record<string, string> = {
+      email: 'email must be a valid email address.',
+      password: 'password must be a string of at least 8 characters.',
+      displayName: 'displayName must have 1 to 50 characters after trimming.',
+    };
+    const validRegistration = () => ({
+      email: nextEmail(),
+      password: 'correct-horse-battery',
+      displayName: 'Ada Lovelace',
+    });
+
+    it.each([
+      {
+        situation: 'a malformed email',
+        bodyOf: () => ({ ...validRegistration(), email: 'not-an-email' }),
+        fields: ['email'],
+      },
+      {
+        situation: 'a missing display name',
+        bodyOf: () => ({
+          email: nextEmail(),
           password: 'correct-horse-battery',
-          displayName: 'Ada Lovelace',
-        })
-        .expect(400);
-    });
+        }),
+        fields: ['displayName'],
+      },
+      {
+        situation: 'a non-string display name',
+        bodyOf: () => ({ ...validRegistration(), displayName: 12345 }),
+        fields: ['displayName'],
+      },
+      {
+        situation: 'a whitespace-only display name',
+        bodyOf: () => ({ ...validRegistration(), displayName: '   ' }),
+        fields: ['displayName'],
+      },
+      {
+        situation: 'a display name over 50 characters',
+        bodyOf: () => ({ ...validRegistration(), displayName: 'A'.repeat(51) }),
+        fields: ['displayName'],
+      },
+      {
+        situation: 'every declared field failing',
+        bodyOf: () => ({ email: 'not-an-email', password: 'short' }),
+        fields: ['email', 'password', 'displayName'],
+      },
+    ])(
+      'rejects a registration with $situation with VALIDATION_FAILED',
+      async ({ bodyOf, fields }) => {
+        const response = await api()
+          .post('/auth/register')
+          .send(bodyOf())
+          .expect(400);
 
-    it('rejects a missing display name with 400', async () => {
-      const email = `e2e-missing-name-${Date.now()}@example.com`;
+        expect(response.body).toEqual(
+          validationFailure(
+            fields.map((field) => ({ field, message: registerDetails[field] })),
+          ),
+        );
+      },
+    );
 
-      await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({ email, password: 'correct-horse-battery' })
-        .expect(400);
-    });
+    it.each([
+      {
+        operation: 'Credential Login',
+        perform: async () =>
+          api()
+            .post('/auth/login')
+            .send({ email: 'not-an-email', password: 42 }),
+        details: [
+          { field: 'email', message: 'email must be a valid email address.' },
+          { field: 'password', message: 'password must be a string.' },
+        ],
+      },
+      {
+        operation: 'Refresh',
+        perform: async () => api().post('/auth/refresh').send({}),
+        details: [
+          { field: 'refreshToken', message: 'refreshToken must be a string.' },
+        ],
+      },
+      {
+        operation: 'Logout',
+        perform: async () => {
+          const user = await loggedInUser();
 
-    it('rejects a non-string display name with 400', async () => {
-      const email = `e2e-non-string-name-${Date.now()}@example.com`;
+          return api()
+            .post('/auth/logout')
+            .set('Authorization', `Bearer ${user.accessToken}`)
+            .send({ refreshToken: 42 });
+        },
+        details: [
+          { field: 'refreshToken', message: 'refreshToken must be a string.' },
+        ],
+      },
+    ])(
+      'rejects an invalid $operation request with VALIDATION_FAILED',
+      async ({ perform, details }) => {
+        const response = await perform();
 
-      await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({
-          email,
-          password: 'correct-horse-battery',
-          displayName: 12345,
-        })
-        .expect(400);
-    });
-
-    it('rejects a whitespace-only display name with 400', async () => {
-      const email = `e2e-blank-name-${Date.now()}@example.com`;
-
-      await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({
-          email,
-          password: 'correct-horse-battery',
-          displayName: '   ',
-        })
-        .expect(400);
-    });
-
-    it('rejects a display name over 50 characters with 400', async () => {
-      const email = `e2e-long-name-${Date.now()}@example.com`;
-
-      await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({
-          email,
-          password: 'correct-horse-battery',
-          displayName: 'A'.repeat(51),
-        })
-        .expect(400);
-    });
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual(validationFailure(details));
+      },
+    );
 
     it('accepts a display name padded with whitespace that trims to exactly 50 characters', async () => {
       const email = `e2e-padded-name-${Date.now()}@example.com`;

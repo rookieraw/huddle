@@ -1,4 +1,9 @@
 import { HttpStatus } from '@nestjs/common';
+import type { LoginUserDto } from './dto/login-user.dto';
+import type { LogoutDto } from './dto/logout.dto';
+import type { RefreshTokenDto } from './dto/refresh-token.dto';
+import type { RegisterUserDto } from './dto/register-user.dto';
+import type { IdentityOperation } from './identity-operation';
 
 /**
  * The status and fixed public message of each Identity error code. The
@@ -6,6 +11,10 @@ import { HttpStatus } from '@nestjs/common';
  * documentation takes its examples from it.
  */
 export const identityErrorOutcomes = {
+  VALIDATION_FAILED: {
+    status: HttpStatus.BAD_REQUEST,
+    message: 'Request validation failed.',
+  },
   EMAIL_ALREADY_REGISTERED: {
     status: HttpStatus.CONFLICT,
     message: 'Email is already registered.',
@@ -43,3 +52,39 @@ export type IdentityErrorCode = keyof typeof identityErrorOutcomes;
  * sends it, and the documentation lists it.
  */
 export const bearerChallenge = 'Bearer realm="huddle"';
+
+/** A validation table: each declared field's fixed detail message. */
+type ValidationTable = Readonly<Record<string, string>>;
+
+/**
+ * Each operation's validation table, in the order of the contract's table:
+ * the field order of `VALIDATION_FAILED` details. Each table covers exactly
+ * its request DTO's fields, which the compiler checks.
+ */
+const identityValidationTables = {
+  register: {
+    email: 'email must be a valid email address.',
+    password: 'password must be a string of at least 8 characters.',
+    displayName: 'displayName must have 1 to 50 characters after trimming.',
+  } satisfies Record<keyof RegisterUserDto, string>,
+  login: {
+    email: 'email must be a valid email address.',
+    password: 'password must be a string.',
+  } satisfies Record<keyof LoginUserDto, string>,
+  refresh: {
+    refreshToken: 'refreshToken must be a string.',
+  } satisfies Record<keyof RefreshTokenDto, string>,
+  logout: {
+    refreshToken: 'refreshToken must be a string.',
+  } satisfies Record<keyof LogoutDto, string>,
+} satisfies Partial<Record<IdentityOperation, ValidationTable>>;
+
+/** The validation table of an operation, or undefined if it validates no input. */
+export function validationTableOf(
+  operation: IdentityOperation,
+): ValidationTable | undefined {
+  const tables: Partial<Record<IdentityOperation, ValidationTable>> =
+    identityValidationTables;
+
+  return tables[operation];
+}

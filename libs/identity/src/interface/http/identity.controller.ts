@@ -8,7 +8,6 @@ import {
   Post,
   Query,
   Req,
-  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -44,7 +43,7 @@ import {
   UNEXPECTED_FAILURE,
   VALIDATION_FAILURE,
 } from './identity-error-responses.decorator';
-import { IdentityExceptionFilter } from './identity-exception.filter';
+import { IdentityErrorHandling } from './identity-error-handling.decorator';
 import { GoogleAuthGuard } from '../../infrastructure/passport/google-auth.guard';
 import { GithubAuthGuard } from '../../infrastructure/passport/github-auth.guard';
 import { JwtAuthGuard } from '../../infrastructure/passport/jwt-auth.guard';
@@ -73,16 +72,16 @@ export class IdentityController {
     description: 'The account is created and awaits email verification.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
     500: UNEXPECTED_FAILURE,
   })
   @ApiIdentityEnvelopeErrorResponses({
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     409: {
       description: 'The email is already registered.',
       codes: ['EMAIL_ALREADY_REGISTERED'],
     },
   })
-  @UseFilters(new IdentityExceptionFilter())
+  @IdentityErrorHandling()
   async register(@Body() dto: RegisterUserDto) {
     try {
       const { user } = await this.registerUserUseCase.execute(
@@ -113,10 +112,10 @@ export class IdentityController {
     description: 'The credentials are valid, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
     500: UNEXPECTED_FAILURE,
   })
   @ApiIdentityEnvelopeErrorResponses({
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     401: {
       description: 'The email or password is invalid.',
       codes: ['INVALID_CREDENTIALS'],
@@ -127,7 +126,7 @@ export class IdentityController {
     },
   })
   @HttpCode(HttpStatus.OK)
-  @UseFilters(new IdentityExceptionFilter())
+  @IdentityErrorHandling()
   async login(@Body() dto: LoginUserDto) {
     const user = await this.loginUserUseCase.execute(dto.email, dto.password);
     return await this.issueAuthTokensUseCase.execute(user);
@@ -145,10 +144,10 @@ export class IdentityController {
       'The refresh token is rotated, and a new token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
     500: UNEXPECTED_FAILURE,
   })
   @ApiIdentityEnvelopeErrorResponses({
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     401: {
       description:
         'The refresh token is unknown, expired, revoked or reused, or its user no longer exists.',
@@ -156,7 +155,7 @@ export class IdentityController {
     },
   })
   @HttpCode(HttpStatus.OK)
-  @UseFilters(new IdentityExceptionFilter())
+  @IdentityErrorHandling()
   async refresh(@Body() dto: RefreshTokenDto) {
     return await this.refreshTokenUseCase.execute(dto.refreshToken);
   }
@@ -169,10 +168,10 @@ export class IdentityController {
       'The refresh token is revoked, or was already unknown. The response has no content.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
     500: UNEXPECTED_FAILURE,
   })
   @ApiIdentityEnvelopeErrorResponses({
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     401: {
       description: 'The access token is missing or unusable.',
       codes: ['AUTHENTICATION_REQUIRED'],
@@ -185,7 +184,7 @@ export class IdentityController {
   })
   @UseGuards(JwtAuthGuard)
   @HttpCode(204)
-  @UseFilters(new IdentityExceptionFilter())
+  @IdentityErrorHandling()
   async logout(@Req() req: Request, @Body() dto: LogoutDto): Promise<void> {
     const user = req.user as AuthenticatedUser;
     await this.logoutUseCase.execute(user.id, dto.refreshToken);
@@ -214,7 +213,7 @@ export class IdentityController {
     schema: { type: 'string' },
   })
   @HttpCode(HttpStatus.OK)
-  @UseFilters(new IdentityExceptionFilter())
+  @IdentityErrorHandling()
   async verify(@Query('token') token: string) {
     const user = await this.verifyEmailUseCase.execute(token);
     return { id: user.id, email: user.getEmail(), verified: true };
