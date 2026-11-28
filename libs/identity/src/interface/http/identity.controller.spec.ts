@@ -174,7 +174,7 @@ describe('IdentityController', () => {
       const verifyEmailUseCase = { execute: jest.fn().mockResolvedValue(user) };
       const controller = buildController({ verifyEmailUseCase });
 
-      const result = await controller.verify('some-token');
+      const result = await controller.verify({ token: 'some-token' });
 
       expect(verifyEmailUseCase.execute).toHaveBeenCalledWith('some-token');
       expect(result).toEqual({
@@ -191,7 +191,9 @@ describe('IdentityController', () => {
       };
       const controller = buildController({ verifyEmailUseCase });
 
-      await expect(controller.verify('bad-token')).rejects.toBe(unclassified);
+      await expect(controller.verify({ token: 'bad-token' })).rejects.toBe(
+        unclassified,
+      );
     });
   });
 

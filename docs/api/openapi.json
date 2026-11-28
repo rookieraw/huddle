@@ -765,7 +765,7 @@
             }
           },
           "400": {
-            "description": "The verification token is invalid or expired.",
+            "description": "The verification token is absent, empty or repeated, or it is unknown, expired or already used.",
             "content": {
               "application/json": {
                 "schema": {
@@ -782,6 +782,7 @@
                             "code": {
                               "type": "string",
                               "enum": [
+                                "VALIDATION_FAILED",
                                 "VERIFICATION_TOKEN_INVALID"
                               ]
                             }
@@ -792,6 +793,21 @@
                   ]
                 },
                 "examples": {
+                  "VALIDATION_FAILED_token": {
+                    "summary": "VALIDATION_FAILED (token)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "token",
+                            "message": "token must be a single non-empty value."
+                          }
+                        ]
+                      }
+                    }
+                  },
                   "VERIFICATION_TOKEN_INVALID": {
                     "summary": "VERIFICATION_TOKEN_INVALID",
                     "value": {

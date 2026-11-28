@@ -530,6 +530,32 @@ describe('Identity (e2e)', () => {
     );
 
     it.each([
+      { situation: 'no token', requestOf: () => api().get('/auth/verify') },
+      {
+        situation: 'an empty token',
+        requestOf: () => api().get('/auth/verify').query({ token: '' }),
+      },
+      {
+        situation: 'a repeated token',
+        requestOf: () => api().get('/auth/verify?token=first&token=second'),
+      },
+    ])(
+      'rejects a Verify Email request with $situation with VALIDATION_FAILED',
+      async ({ requestOf }) => {
+        const response = await requestOf().expect(400);
+
+        expect(response.body).toEqual(
+          validationFailure([
+            {
+              field: 'token',
+              message: 'token must be a single non-empty value.',
+            },
+          ]),
+        );
+      },
+    );
+
+    it.each([
       {
         operation: 'Credential Login',
         perform: async () =>
@@ -657,19 +683,6 @@ describe('Identity (e2e)', () => {
       },
     };
 
-    describe('Verify Email', () => {
-      it('returns 500 without a token, logged by the framework at error', async () => {
-        await api().get('/auth/verify').expect(500);
-
-        expect(logger.error).toHaveBeenCalledTimes(1);
-        expect(logger.error.mock.calls[0].at(-1)).toBe('ExceptionsHandler');
-      });
-
-      it('returns 400 for a repeated token', async () => {
-        await api().get('/auth/verify?token=first&token=second').expect(400);
-      });
-    });
-
     describe('Register', () => {
       it('returns 409 for a display name over 50 code points that request validation counts as 50 (variation selector)', async () => {
         await api()
@@ -759,13 +772,16 @@ describe('Identity (e2e)', () => {
     });
 
     describe('Google OAuth callback account linking', () => {
-      it('returns 500 for a profile without an email', async () => {
+      it('returns 500 for a profile without an email, logged by the framework at error', async () => {
         controlledProviders.google.script(
           tokenGranted('google'),
           googleProfile({ sub: nextProviderAccountId() }),
         );
 
         await googleCallback().expect(500);
+
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        expect(logger.error.mock.calls[0].at(-1)).toBe('ExceptionsHandler');
       });
 
       it('returns 401 when the provider has not verified the email of an existing account', async () => {

@@ -152,6 +152,13 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
       },
     },
     {
+      name: 'verify rejects an invalid request',
+      method: 'get',
+      template: '/auth/verify',
+      status: 400,
+      perform: () => api().get('/auth/verify'),
+    },
+    {
       name: 'verify rejects an unknown token',
       method: 'get',
       template: '/auth/verify',

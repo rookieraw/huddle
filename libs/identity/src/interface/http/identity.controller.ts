@@ -37,6 +37,7 @@ import { LogoutDto } from './dto/logout.dto';
 import { AuthTokensDto } from './dto/auth-tokens.dto';
 import { RegisteredUserDto } from './dto/registered-user.dto';
 import { VerifiedUserDto } from './dto/verified-user.dto';
+import { VerifyEmailQueryDto } from './dto/verify-email-query.dto';
 import {
   ApiIdentityEnvelopeErrorResponses,
   ApiIdentityErrorResponses,
@@ -201,8 +202,9 @@ export class IdentityController {
   })
   @ApiIdentityEnvelopeErrorResponses({
     400: {
-      description: 'The verification token is invalid or expired.',
-      codes: ['VERIFICATION_TOKEN_INVALID'],
+      description:
+        'The verification token is absent, empty or repeated, or it is unknown, expired or already used.',
+      codes: ['VALIDATION_FAILED', 'VERIFICATION_TOKEN_INVALID'],
     },
   })
   @ApiQuery({
@@ -214,8 +216,8 @@ export class IdentityController {
   })
   @HttpCode(HttpStatus.OK)
   @IdentityErrorHandling()
-  async verify(@Query('token') token: string) {
-    const user = await this.verifyEmailUseCase.execute(token);
+  async verify(@Query() query: VerifyEmailQueryDto) {
+    const user = await this.verifyEmailUseCase.execute(query.token);
     return { id: user.id, email: user.getEmail(), verified: true };
   }
 

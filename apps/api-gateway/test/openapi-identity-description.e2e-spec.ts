@@ -398,9 +398,11 @@ describe('Identity OpenAPI description (e2e)', () => {
         '/auth/verify',
         400,
         {
+          ...validationFailed,
           VERIFICATION_TOKEN_INVALID:
             'Verification token is invalid or expired.',
         },
+        { token: 'token must be a single non-empty value.' },
       ],
       [
         'post',
@@ -576,7 +578,13 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['post', '/auth/register', 400, /validation/i],
       ['post', '/auth/register', 409, /already registered/i],
       ['post', '/auth/register', 500, /unexpected/i],
-      ['get', '/auth/verify', 400, /invalid or expired/i],
+      // Exact: a malformed token is now a 400 situation of its own.
+      [
+        'get',
+        '/auth/verify',
+        400,
+        /^The verification token is absent, empty or repeated, or it is unknown, expired or already used\.$/,
+      ],
       // Exact: the unverified email is no longer a 401 situation.
       ['post', '/auth/login', 401, /^The email or password is invalid\.$/],
       ['post', '/auth/login', 403, /not verified/i],

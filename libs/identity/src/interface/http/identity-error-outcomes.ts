@@ -3,6 +3,7 @@ import type { LoginUserDto } from './dto/login-user.dto';
 import type { LogoutDto } from './dto/logout.dto';
 import type { RefreshTokenDto } from './dto/refresh-token.dto';
 import type { RegisterUserDto } from './dto/register-user.dto';
+import type { VerifyEmailQueryDto } from './dto/verify-email-query.dto';
 import type { IdentityOperation } from './identity-operation';
 
 /**
@@ -67,6 +68,9 @@ const identityValidationTables = {
     password: 'password must be a string of at least 8 characters.',
     displayName: 'displayName must have 1 to 50 characters after trimming.',
   } satisfies Record<keyof RegisterUserDto, string>,
+  verify: {
+    token: 'token must be a single non-empty value.',
+  } satisfies Record<keyof VerifyEmailQueryDto, string>,
   login: {
     email: 'email must be a valid email address.',
     password: 'password must be a string.',
