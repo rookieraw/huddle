@@ -509,6 +509,14 @@ describe('Identity (e2e)', () => {
         fields: ['displayName'],
       },
       {
+        situation: 'a display name of 50 characters and a variation selector',
+        bodyOf: () => ({
+          ...validRegistration(),
+          displayName: `${'A'.repeat(50)}\uFE0F`,
+        }),
+        fields: ['displayName'],
+      },
+      {
         situation: 'every declared field failing',
         bodyOf: () => ({ email: 'not-an-email', password: 'short' }),
         fields: ['email', 'password', 'displayName'],
@@ -682,19 +690,6 @@ describe('Identity (e2e)', () => {
         body: 'error=bad_verification_code&error_description=The+code+passed+is+incorrect+or+expired.',
       },
     };
-
-    describe('Register', () => {
-      it('returns 409 for a display name over 50 code points that request validation counts as 50 (variation selector)', async () => {
-        await api()
-          .post('/auth/register')
-          .send({
-            email: nextEmail(),
-            password: 'correct-horse-battery',
-            displayName: `${'A'.repeat(50)}️`,
-          })
-          .expect(409);
-      });
-    });
 
     describe.each(providerNames)('%s OAuth start', (provider) => {
       const startPath = `/auth/oauth/${provider}`;

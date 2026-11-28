@@ -1,5 +1,4 @@
 import type { Request } from 'express';
-import { ConflictException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
@@ -88,13 +87,10 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to ConflictException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const registerUserUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(
-            new DomainError('Display name must not be empty.'),
-          ),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ registerUserUseCase });
 
@@ -104,7 +100,7 @@ describe('IdentityController', () => {
           password: 'correct-horse-battery',
           displayName: 'Ada Lovelace',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBe(unclassified);
     });
 
     it('rethrows a non-DomainError unchanged', async () => {
