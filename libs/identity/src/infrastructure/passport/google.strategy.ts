@@ -5,6 +5,7 @@ import { Strategy, Profile } from 'passport-google-oauth20';
 import { User } from '../../domain/user.entity';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
 import { mapGoogleProfile } from './google-profile.mapper';
+import { oauthSignInFailure } from './oauth-sign-in-failure';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
@@ -25,15 +26,19 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     _refreshToken: string,
     profile: Profile,
   ): Promise<User> {
-    const { providerId, email, emailVerified, displayName } =
-      mapGoogleProfile(profile);
+    try {
+      const { providerId, email, emailVerified, displayName } =
+        mapGoogleProfile(profile);
 
-    return await this.oauthLoginUseCase.execute({
-      provider: 'google',
-      providerId,
-      email,
-      emailVerifiedByProvider: emailVerified,
-      displayName,
-    });
+      return await this.oauthLoginUseCase.execute({
+        provider: 'google',
+        providerId,
+        email,
+        emailVerifiedByProvider: emailVerified,
+        displayName,
+      });
+    } catch (error) {
+      throw oauthSignInFailure(error);
+    }
   }
 }

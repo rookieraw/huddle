@@ -100,4 +100,23 @@ describe('GithubStrategy', () => {
       strategy.validate('token', 'refresh', buildProfile()),
     ).rejects.toBe(refusal);
   });
+
+  it('wraps any other failure as an unexpected error, keeping it as the cause', async () => {
+    class DatabaseFailure extends Error {}
+    const failure = new DatabaseFailure('Connection lost.');
+    const execute = jest.fn().mockRejectedValue(failure);
+    const oauthLoginUseCase = { execute } as unknown as OAuthLoginUseCase;
+    const strategy = new GithubStrategy(
+      buildConfigService(),
+      oauthLoginUseCase,
+    );
+
+    const thrown: unknown = await strategy
+      .validate('token', 'refresh', buildProfile())
+      .catch((error: unknown) => error);
+
+    // A plain Error is never taken for a failed call to the provider.
+    expect(Object.getPrototypeOf(thrown)).toBe(Error.prototype);
+    expect(thrown).toHaveProperty('cause', failure);
+  });
 });
