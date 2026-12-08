@@ -1,6 +1,13 @@
 import { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import {
+  ControlledOAuthProvider,
+  ProviderName,
+  providerEndpoints,
+  providerNames,
+  tokenGranted,
+} from './support/controlled-oauth-provider';
 import { applyPlaceholderIdentityEnvironment } from './support/placeholder-identity-environment';
 import {
   createIdentityApp,
@@ -30,8 +37,24 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
   let app: NestExpressApplication;
   let document: OpenApiDocument;
   let restoreEnvironment: () => void;
+  let controlledProviders: Record<ProviderName, ControlledOAuthProvider>;
 
   const api = () => request(app.getHttpServer());
+
+  // A provider profile that is not JSON: the strategy cannot parse it, an
+  // unexpected failure.
+  const unparseableProfileCallback = (provider: ProviderName) => {
+    controlledProviders[provider].script(tokenGranted(provider), {
+      method: 'GET',
+      url: providerEndpoints[provider].profile,
+      status: 200,
+      body: 'not a profile',
+    });
+
+    return api()
+      .get(`/auth/oauth/${provider}/callback`)
+      .query({ code: 'provider-code' });
+  };
   const { password, nextEmail, registerUser, verifiedUser, loggedInUser } =
     identityUserFlows(api, 'agreement');
 
@@ -264,19 +287,22 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
           .get('/auth/oauth/google/callback')
           .query({ error: 'access_denied' }),
     },
-    // The contract lists a provider authentication failure as 401, but today a
-    // provider-reported error other than access_denied is not mapped and gives
-    // 500. This scenario proves only the body shape of that 500. The mismatch
-    // is a known separate candidate and is not fixed here.
     {
-      name: 'Google callback reports a provider error as an unexpected failure',
+      name: 'Google callback rejects a provider error',
       method: 'get',
       template: '/auth/oauth/google/callback',
-      status: 500,
+      status: 401,
       perform: () =>
         api()
           .get('/auth/oauth/google/callback')
           .query({ error: 'server_error' }),
+    },
+    {
+      name: 'Google callback reports an unparseable provider profile as an unexpected failure',
+      method: 'get',
+      template: '/auth/oauth/google/callback',
+      status: 500,
+      perform: () => unparseableProfileCallback('google'),
     },
     {
       name: 'GitHub callback rejects a denied authorization',
@@ -288,16 +314,22 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
           .get('/auth/oauth/github/callback')
           .query({ error: 'access_denied' }),
     },
-    // Same as the Google scenario above: a known 500 where the contract says 401.
     {
-      name: 'GitHub callback reports a provider error as an unexpected failure',
+      name: 'GitHub callback rejects a provider error',
       method: 'get',
       template: '/auth/oauth/github/callback',
-      status: 500,
+      status: 401,
       perform: () =>
         api()
           .get('/auth/oauth/github/callback')
           .query({ error: 'server_error' }),
+    },
+    {
+      name: 'GitHub callback reports an unparseable provider profile as an unexpected failure',
+      method: 'get',
+      template: '/auth/oauth/github/callback',
+      status: 500,
+      perform: () => unparseableProfileCallback('github'),
     },
     {
       name: 'current user rejects a request without an access token',
@@ -317,9 +349,19 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
       logger: false,
     });
     document = await fetchDocument(app);
+    controlledProviders = Object.fromEntries(
+      providerNames.map((name) => [name, ControlledOAuthProvider.attach(name)]),
+    ) as Record<ProviderName, ControlledOAuthProvider>;
   }, 60000);
 
+  afterEach(() => {
+    Object.values(controlledProviders).forEach((provider) =>
+      provider.verifyAndReset(),
+    );
+  });
+
   afterAll(async () => {
+    Object.values(controlledProviders).forEach((provider) => provider.detach());
     await app.close();
     await container.stop();
     restoreEnvironment();

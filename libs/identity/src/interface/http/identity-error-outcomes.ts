@@ -44,6 +44,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.FORBIDDEN,
     message: 'Access is not allowed.',
   },
+  OAUTH_AUTHENTICATION_FAILED: {
+    status: HttpStatus.UNAUTHORIZED,
+    message: 'Provider authentication failed.',
+  },
 } as const;
 
 export type IdentityErrorCode = keyof typeof identityErrorOutcomes;

@@ -46,6 +46,10 @@ import { IdentityErrorHandling } from './identity-error-handling.decorator';
 import { GoogleAuthGuard } from '../../infrastructure/passport/google-auth.guard';
 import { GithubAuthGuard } from '../../infrastructure/passport/github-auth.guard';
 import { JwtAuthGuard } from '../../infrastructure/passport/jwt-auth.guard';
+import {
+  GithubCallbackGuard,
+  GoogleCallbackGuard,
+} from '../../infrastructure/passport/oauth-callback.guard';
 import { AuthenticatedUser } from '../../infrastructure/passport/jwt.strategy';
 
 @Controller('auth')
@@ -245,10 +249,17 @@ export class IdentityController {
       'The provider authentication is verified, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    401: 'The provider authentication failed, or the provider email cannot be safely linked.',
     500: UNEXPECTED_FAILURE,
   })
-  @UseGuards(GoogleAuthGuard)
+  @ApiIdentityEnvelopeErrorResponses({
+    401: {
+      description:
+        'The provider authentication failed, or the provider email cannot be safely linked.',
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+  })
+  @UseGuards(GoogleCallbackGuard)
+  @IdentityErrorHandling()
   async googleCallback(@Req() req: Request) {
     return this.issueAuthTokensUseCase.execute(req.user as User);
   }
@@ -286,10 +297,17 @@ export class IdentityController {
       'The provider authentication is verified, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    401: 'The provider authentication failed, or the provider email cannot be safely linked.',
     500: UNEXPECTED_FAILURE,
   })
-  @UseGuards(GithubAuthGuard)
+  @ApiIdentityEnvelopeErrorResponses({
+    401: {
+      description:
+        'The provider authentication failed, or the provider email cannot be safely linked.',
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+  })
+  @UseGuards(GithubCallbackGuard)
+  @IdentityErrorHandling()
   async githubCallback(@Req() req: Request) {
     return this.issueAuthTokensUseCase.execute(req.user as User);
   }

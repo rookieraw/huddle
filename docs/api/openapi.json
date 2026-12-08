@@ -894,25 +894,52 @@
           },
           "401": {
             "description": "The provider authentication failed, or the provider email cannot be safely linked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -991,25 +1018,52 @@
           },
           "401": {
             "description": "The provider authentication failed, or the provider email cannot be safely linked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
                 }
               }
             }

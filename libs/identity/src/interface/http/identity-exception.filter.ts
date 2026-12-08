@@ -11,6 +11,7 @@ import { EmailAlreadyRegisteredError } from '../../application/errors/email-alre
 import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
 import { ForbiddenError } from '../../application/errors/forbidden.error';
 import { InvalidCredentialsError } from '../../application/errors/invalid-credentials.error';
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { RefreshTokenInvalidError } from '../../application/errors/refresh-token-invalid.error';
 import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import {
@@ -37,6 +38,7 @@ type ValidationDetail = { field: string; message: string };
   RefreshTokenInvalidError,
   AuthenticationRequiredError,
   ForbiddenError,
+  OAuthAuthenticationFailedError,
 )
 export class IdentityExceptionFilter implements ExceptionFilter {
   constructor(readonly operation: IdentityOperation) {}
@@ -128,6 +130,10 @@ function codeOf(exception: Error): IdentityErrorCode {
   }
   if (exception instanceof ForbiddenError) {
     return 'FORBIDDEN';
+  }
+  // Also a provider-side failure, which is a subclass.
+  if (exception instanceof OAuthAuthenticationFailedError) {
+    return 'OAUTH_AUTHENTICATION_FAILED';
   }
   // Reached only if @Catch lists a type that has no code here.
   throw new Error(

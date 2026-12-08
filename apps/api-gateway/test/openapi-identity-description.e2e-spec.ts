@@ -435,6 +435,18 @@ describe('Identity OpenAPI description (e2e)', () => {
         401,
         { AUTHENTICATION_REQUIRED: 'Authentication is required.' },
       ],
+      [
+        'get',
+        '/auth/oauth/google/callback',
+        401,
+        { OAUTH_AUTHENTICATION_FAILED: 'Provider authentication failed.' },
+      ],
+      [
+        'get',
+        '/auth/oauth/github/callback',
+        401,
+        { OAUTH_AUTHENTICATION_FAILED: 'Provider authentication failed.' },
+      ],
     ];
 
     const isEnvelopeResponse = (method: string, path: string, status: number) =>

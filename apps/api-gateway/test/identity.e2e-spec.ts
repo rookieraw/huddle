@@ -93,6 +93,48 @@ describe('Identity (e2e)', () => {
       `UPDATE identity.refresh_tokens SET expires_at = now() - interval '1 day' WHERE user_id = '${userId}'`,
     );
 
+  let providerAccountCounter = 0;
+
+  const nextProviderAccountId = (): string => {
+    providerAccountCounter += 1;
+
+    return `provider-account-${providerAccountCounter}-${Date.now()}`;
+  };
+
+  const googleProfile = (profile: {
+    sub: string;
+    email?: string;
+    email_verified?: boolean;
+  }): ScriptedAnswer =>
+    jsonAnswer('GET', providerEndpoints.google.profile, 200, {
+      name: 'Ada Lovelace',
+      ...profile,
+    });
+
+  const googleSignIn = (profile: {
+    sub: string;
+    email: string;
+    email_verified: boolean;
+  }): ScriptedAnswer[] => [tokenGranted('google'), googleProfile(profile)];
+
+  const googleCallback = () =>
+    api().get('/auth/oauth/google/callback').query({ code: 'provider-code' });
+
+  // How each provider rejects an authorization code: Google answers 400
+  // with an OAuth error; GitHub answers 200 with an error and no token.
+  const codeRejection: Record<ProviderName, ScriptedAnswer> = {
+    google: jsonAnswer('POST', providerEndpoints.google.token, 400, {
+      error: 'invalid_grant',
+      error_description: 'Bad Request',
+    }),
+    github: {
+      method: 'POST',
+      url: providerEndpoints.github.token,
+      status: 200,
+      body: 'error=bad_verification_code&error_description=The+code+passed+is+incorrect+or+expired.',
+    },
+  };
+
   beforeAll(async () => {
     restoreEnvironment = applyPlaceholderIdentityEnvironment();
     container = await startIdentityDatabase();
@@ -458,6 +500,87 @@ describe('Identity (e2e)', () => {
     });
   });
 
+  describe('OAuth callback rejection', () => {
+    const expectOAuthFailure = (response: Response): void => {
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({
+        error: {
+          code: 'OAUTH_AUTHENTICATION_FAILED',
+          message: 'Provider authentication failed.',
+        },
+      });
+      expect(response.headers['www-authenticate']).toBe(
+        'Bearer realm="huddle"',
+      );
+    };
+
+    // No provider request is scripted: a provider error ends the callback
+    // before any exchange, and an unscripted request would fail the test.
+    it.each(
+      providerNames.flatMap((provider) =>
+        ['access_denied', 'server_error'].map((error) => ({ provider, error })),
+      ),
+    )(
+      'rejects a $provider callback with error=$error with OAUTH_AUTHENTICATION_FAILED',
+      async ({ provider, error }) => {
+        expectOAuthFailure(
+          await api().get(`/auth/oauth/${provider}/callback`).query({ error }),
+        );
+      },
+    );
+
+    it('rejects linking an existing account whose email the provider has not verified with OAUTH_AUTHENTICATION_FAILED', async () => {
+      const user = await verifiedUser();
+
+      controlledProviders.google.script(
+        ...googleSignIn({
+          sub: nextProviderAccountId(),
+          email: user.email,
+          email_verified: false,
+        }),
+      );
+
+      expectOAuthFailure(await googleCallback());
+    });
+
+    it('rejects linking an existing account that has not verified its email with OAUTH_AUTHENTICATION_FAILED', async () => {
+      const user = await registerUser();
+
+      controlledProviders.google.script(
+        ...googleSignIn({
+          sub: nextProviderAccountId(),
+          email: user.email,
+          email_verified: true,
+        }),
+      );
+
+      expectOAuthFailure(await googleCallback());
+    });
+
+    it('rejects linking an account already linked to a different Google account with OAUTH_AUTHENTICATION_FAILED', async () => {
+      const user = await verifiedUser();
+
+      controlledProviders.google.script(
+        ...googleSignIn({
+          sub: nextProviderAccountId(),
+          email: user.email,
+          email_verified: true,
+        }),
+      );
+      await googleCallback().expect(200);
+
+      controlledProviders.google.script(
+        ...googleSignIn({
+          sub: nextProviderAccountId(),
+          email: user.email,
+          email_verified: true,
+        }),
+      );
+
+      expectOAuthFailure(await googleCallback());
+    });
+  });
+
   describe('input validation', () => {
     const validationFailure = (
       details: Array<{ field: string; message: string }>,
@@ -645,50 +768,8 @@ describe('Identity (e2e)', () => {
   // Today's behavior that the stable error envelope changes. Each test pins
   // the current outcome so that the change is visible when it happens.
   describe('characterization: current error behavior', () => {
-    let providerAccountCounter = 0;
-
-    const nextProviderAccountId = (): string => {
-      providerAccountCounter += 1;
-
-      return `provider-account-${providerAccountCounter}-${Date.now()}`;
-    };
-
     const expectNoChallenge = (response: Response): void => {
       expect(response.headers['www-authenticate']).toBeUndefined();
-    };
-
-    const googleProfile = (profile: {
-      sub: string;
-      email?: string;
-      email_verified?: boolean;
-    }): ScriptedAnswer =>
-      jsonAnswer('GET', providerEndpoints.google.profile, 200, {
-        name: 'Ada Lovelace',
-        ...profile,
-      });
-
-    const googleSignIn = (profile: {
-      sub: string;
-      email: string;
-      email_verified: boolean;
-    }): ScriptedAnswer[] => [tokenGranted('google'), googleProfile(profile)];
-
-    const googleCallback = () =>
-      api().get('/auth/oauth/google/callback').query({ code: 'provider-code' });
-
-    // How each provider rejects an authorization code: Google answers 400
-    // with an OAuth error; GitHub answers 200 with an error and no token.
-    const codeRejection: Record<ProviderName, ScriptedAnswer> = {
-      google: jsonAnswer('POST', providerEndpoints.google.token, 400, {
-        error: 'invalid_grant',
-        error_description: 'Bad Request',
-      }),
-      github: {
-        method: 'POST',
-        url: providerEndpoints.github.token,
-        status: 200,
-        body: 'error=bad_verification_code&error_description=The+code+passed+is+incorrect+or+expired.',
-      },
     };
 
     describe.each(providerNames)('%s OAuth start', (provider) => {
@@ -766,7 +847,7 @@ describe('Identity (e2e)', () => {
       });
     });
 
-    describe('Google OAuth callback account linking', () => {
+    describe('Google OAuth callback profile', () => {
       it('returns 500 for a profile without an email, logged by the framework at error', async () => {
         controlledProviders.google.script(
           tokenGranted('google'),
@@ -777,66 +858,6 @@ describe('Identity (e2e)', () => {
 
         expect(logger.error).toHaveBeenCalledTimes(1);
         expect(logger.error.mock.calls[0].at(-1)).toBe('ExceptionsHandler');
-      });
-
-      it('returns 401 when the provider has not verified the email of an existing account', async () => {
-        const user = await verifiedUser();
-
-        controlledProviders.google.script(
-          ...googleSignIn({
-            sub: nextProviderAccountId(),
-            email: user.email,
-            email_verified: false,
-          }),
-        );
-
-        const response = await googleCallback();
-
-        expect(response.status).toBe(401);
-        expectNoChallenge(response);
-      });
-
-      it('returns 401 when the existing account has not verified its email', async () => {
-        const user = await registerUser();
-
-        controlledProviders.google.script(
-          ...googleSignIn({
-            sub: nextProviderAccountId(),
-            email: user.email,
-            email_verified: true,
-          }),
-        );
-
-        const response = await googleCallback();
-
-        expect(response.status).toBe(401);
-        expectNoChallenge(response);
-      });
-
-      it('returns 401 when the account is already linked to a different Google account', async () => {
-        const user = await verifiedUser();
-
-        controlledProviders.google.script(
-          ...googleSignIn({
-            sub: nextProviderAccountId(),
-            email: user.email,
-            email_verified: true,
-          }),
-        );
-        await googleCallback().expect(200);
-
-        controlledProviders.google.script(
-          ...googleSignIn({
-            sub: nextProviderAccountId(),
-            email: user.email,
-            email_verified: true,
-          }),
-        );
-
-        const response = await googleCallback();
-
-        expect(response.status).toBe(401);
-        expectNoChallenge(response);
       });
     });
   });

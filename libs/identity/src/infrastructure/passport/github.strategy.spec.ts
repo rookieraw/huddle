@@ -1,6 +1,5 @@
-import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DomainError } from '@huddle/shared-kernel';
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { GithubStrategy } from './github.strategy';
 import { GithubOAuthProfile } from './github-profile.mapper';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
@@ -88,10 +87,9 @@ describe('GithubStrategy', () => {
     expect(callArg.displayName).toBeUndefined();
   });
 
-  it('maps a DomainError from the use case to UnauthorizedException', async () => {
-    const execute = jest
-      .fn()
-      .mockRejectedValue(new DomainError('Invalid link'));
+  it('passes an OAuth authentication failure from the use case through unchanged', async () => {
+    const refusal = new OAuthAuthenticationFailedError();
+    const execute = jest.fn().mockRejectedValue(refusal);
     const oauthLoginUseCase = { execute } as unknown as OAuthLoginUseCase;
     const strategy = new GithubStrategy(
       buildConfigService(),
@@ -100,6 +98,6 @@ describe('GithubStrategy', () => {
 
     await expect(
       strategy.validate('token', 'refresh', buildProfile()),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBe(refusal);
   });
 });

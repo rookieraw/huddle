@@ -38,6 +38,10 @@ import { JwtStrategy } from './infrastructure/passport/jwt.strategy';
 import { GoogleAuthGuard } from './infrastructure/passport/google-auth.guard';
 import { GithubAuthGuard } from './infrastructure/passport/github-auth.guard';
 import { JwtAuthGuard } from './infrastructure/passport/jwt-auth.guard';
+import {
+  GithubCallbackGuard,
+  GoogleCallbackGuard,
+} from './infrastructure/passport/oauth-callback.guard';
 import { IdentityController } from './interface/http/identity.controller';
 import { UsersController } from './interface/http/users.controller';
 
@@ -139,6 +143,8 @@ import { UsersController } from './interface/http/users.controller';
     JwtStrategy,
     GoogleAuthGuard,
     GithubAuthGuard,
+    GoogleCallbackGuard,
+    GithubCallbackGuard,
     JwtAuthGuard,
   ],
   exports: [AUTHENTICATION_API, DIRECTORY_API, PROFILE_QUERY_API],

@@ -1,0 +1,64 @@
+import type { ExecutionContext } from '@nestjs/common';
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
+import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
+import {
+  GithubCallbackGuard,
+  GoogleCallbackGuard,
+} from './oauth-callback.guard';
+
+function contextWithQuery(query: Record<string, unknown>): ExecutionContext {
+  return {
+    switchToHttp: () => ({ getRequest: () => ({ query, body: {} }) }),
+  } as unknown as ExecutionContext;
+}
+
+function thrownBy(action: () => unknown): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the action to throw.');
+}
+
+describe.each([
+  ['Google', GoogleCallbackGuard],
+  ['GitHub', GithubCallbackGuard],
+])('%s callback guard', (_provider, Guard) => {
+  const guard = new Guard();
+
+  it('refuses a callback where the user denied access, before Passport runs', () => {
+    const thrown = thrownBy(() =>
+      guard.canActivate(contextWithQuery({ error: 'access_denied' })),
+    );
+
+    expect(thrown).toBeInstanceOf(OAuthAuthenticationFailedError);
+    expect(thrown).not.toBeInstanceOf(OAuthProviderFailureError);
+  });
+
+  it('refuses a callback with any other provider error as a provider-side failure, before Passport runs', () => {
+    expect(
+      thrownBy(() =>
+        guard.canActivate(contextWithQuery({ error: 'invalid_scope' })),
+      ),
+    ).toBeInstanceOf(OAuthProviderFailureError);
+  });
+
+  it('reports a failed Passport authentication as an OAuth authentication failure', () => {
+    expect(thrownBy(() => guard.handleRequest(null, false))).toBeInstanceOf(
+      OAuthAuthenticationFailedError,
+    );
+  });
+
+  it('rethrows an error from the strategy unchanged', () => {
+    const refusal = new OAuthAuthenticationFailedError();
+
+    expect(thrownBy(() => guard.handleRequest(refusal, false))).toBe(refusal);
+  });
+
+  it('returns the signed-in user', () => {
+    const user = { id: 'user-123' };
+
+    expect(guard.handleRequest(null, user)).toBe(user);
+  });
+});
