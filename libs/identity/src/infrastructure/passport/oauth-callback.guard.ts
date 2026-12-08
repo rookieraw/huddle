@@ -18,9 +18,10 @@ export class GithubCallbackGuard extends oauthCallbackGuard('github') {}
 /**
  * The guard of a provider's OAuth callback. A provider error ends the
  * callback before Passport runs: a denied authorization is the user's
- * choice, any other error a provider-side failure. A failed Passport
- * authentication is an OAuth authentication failure, and an error passes
- * through unchanged.
+ * choice, any other error a provider-side failure. A callback without an
+ * authorization code also ends there, so Passport never redirects it to the
+ * provider. A failed Passport authentication is an OAuth authentication
+ * failure, and an error passes through unchanged.
  */
 function oauthCallbackGuard(provider: OAuthProviderName) {
   return class OAuthCallbackGuard extends AuthGuard(provider) {
@@ -29,12 +30,15 @@ function oauthCallbackGuard(provider: OAuthProviderName) {
     override canActivate(
       context: ExecutionContext,
     ): ReturnType<CanActivate['canActivate']> {
-      const { query } = context.switchToHttp().getRequest<Request>();
+      const request = context.switchToHttp().getRequest<Request>();
 
-      if (query.error !== undefined) {
-        throw query.error === 'access_denied'
+      if (request.query.error !== undefined) {
+        throw request.query.error === 'access_denied'
           ? new OAuthAuthenticationFailedError()
           : new OAuthProviderFailureError();
+      }
+      if (!carriesAuthorizationCode(request)) {
+        throw new OAuthAuthenticationFailedError();
       }
       return super.canActivate(context);
     }
@@ -49,4 +53,17 @@ function oauthCallbackGuard(provider: OAuthProviderName) {
       return user;
     }
   };
+}
+
+// The same test passport-oauth2 applies before exchanging a code: a code
+// that is absent or empty, in the query and in the body, makes it redirect.
+function carriesAuthorizationCode(request: Request): boolean {
+  const body: unknown = request.body;
+
+  return (
+    Boolean(request.query.code) ||
+    (typeof body === 'object' &&
+      body !== null &&
+      Boolean((body as { code?: unknown }).code))
+  );
 }

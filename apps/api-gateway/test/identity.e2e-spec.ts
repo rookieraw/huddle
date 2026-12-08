@@ -529,6 +529,16 @@ describe('Identity (e2e)', () => {
       },
     );
 
+    it.each(providerNames)(
+      'rejects a %s callback without a provider result with OAUTH_AUTHENTICATION_FAILED, without a redirect',
+      async (provider) => {
+        const response = await api().get(`/auth/oauth/${provider}/callback`);
+
+        expectOAuthFailure(response);
+        expect(response.headers.location).toBeUndefined();
+      },
+    );
+
     it('rejects linking an existing account whose email the provider has not verified with OAUTH_AUTHENTICATION_FAILED', async () => {
       const user = await verifiedUser();
 
@@ -816,11 +826,20 @@ describe('Identity (e2e)', () => {
     describe.each(providerNames)('%s OAuth callback', (provider) => {
       const callbackPath = `/auth/oauth/${provider}/callback`;
 
-      it('redirects to the provider without a provider result', async () => {
-        const response = await api().get(callbackPath).expect(302);
+      it('exchanges a code in the body with the provider', async () => {
+        controlledProviders[provider].script(codeRejection[provider]);
 
-        // Only its presence is checked: the provider URL is never printed.
-        expect(typeof response.headers.location).toBe('string');
+        await api()
+          .get(callbackPath)
+          .send({ code: 'provider-code' })
+          .expect(500);
+
+        expect(controlledProviders[provider].receivedRequests).toEqual([
+          expect.objectContaining({
+            method: 'POST',
+            url: providerEndpoints[provider].token,
+          }),
+        ]);
       });
 
       it('returns 500 when the provider rejects the code', async () => {

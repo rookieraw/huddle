@@ -13,10 +13,17 @@ function contextWithQuery(query: Record<string, unknown>): ExecutionContext {
 }
 
 function thrownBy(action: () => unknown): unknown {
+  let result: unknown;
+
   try {
-    action();
+    result = action();
   } catch (error) {
     return error;
+  }
+  // A guard that hands the request to Passport returns its promise, which
+  // rejects on this partial context; handling it keeps the failure here.
+  if (result instanceof Promise) {
+    void result.catch(() => undefined);
   }
   throw new Error('Expected the action to throw.');
 }
@@ -42,6 +49,13 @@ describe.each([
         guard.canActivate(contextWithQuery({ error: 'invalid_scope' })),
       ),
     ).toBeInstanceOf(OAuthProviderFailureError);
+  });
+
+  it('refuses a callback without a provider result, before Passport runs', () => {
+    const thrown = thrownBy(() => guard.canActivate(contextWithQuery({})));
+
+    expect(thrown).toBeInstanceOf(OAuthAuthenticationFailedError);
+    expect(thrown).not.toBeInstanceOf(OAuthProviderFailureError);
   });
 
   it('reports a failed Passport authentication as an OAuth authentication failure', () => {
