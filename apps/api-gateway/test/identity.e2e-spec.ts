@@ -567,8 +567,19 @@ describe('Identity (e2e)', () => {
     );
 
     // A failed call to the provider is a provider-side failure.
-    it('rejects a Google callback whose code the provider rejects with OAUTH_AUTHENTICATION_FAILED', async () => {
-      controlledProviders.google.script(codeRejection.google);
+    it.each(providerNames)(
+      'rejects a %s callback whose code the provider rejects with OAUTH_AUTHENTICATION_FAILED',
+      async (provider) => {
+        controlledProviders[provider].script(codeRejection[provider]);
+
+        expectOAuthFailure(await callbackWithCode(provider));
+      },
+    );
+
+    it('rejects a Google callback whose token response carries no access token with OAUTH_AUTHENTICATION_FAILED', async () => {
+      controlledProviders.google.script(
+        jsonAnswer('POST', providerEndpoints.google.token, 200, {}),
+      );
 
       expectOAuthFailure(await callbackWithCode('google'));
     });
@@ -909,12 +920,6 @@ describe('Identity (e2e)', () => {
     });
 
     describe('GitHub OAuth callback', () => {
-      it('returns 500 when GitHub rejects the code with HTTP 200', async () => {
-        controlledProviders.github.script(codeRejection.github);
-
-        await callbackWithCode('github').expect(500);
-      });
-
       it('returns 500 for an empty email list', async () => {
         controlledProviders.github.script(
           tokenGranted('github'),

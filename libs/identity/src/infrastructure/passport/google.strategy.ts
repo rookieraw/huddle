@@ -6,6 +6,7 @@ import { User } from '../../domain/user.entity';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
 import { mapGoogleProfile } from './google-profile.mapper';
 import { oauthSignInFailure } from './oauth-sign-in-failure';
+import { requireAccessToken } from './require-access-token';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
@@ -19,6 +20,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       callbackURL: configService.get<string>('GOOGLE_CALLBACK_URL')!,
       scope: ['email', 'profile'],
     });
+    requireAccessToken(this._oauth2);
   }
 
   async validate(

@@ -6,6 +6,7 @@ import { User } from '../../domain/user.entity';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
 import { mapGithubProfile, GithubOAuthProfile } from './github-profile.mapper';
 import { oauthSignInFailure } from './oauth-sign-in-failure';
+import { requireAccessToken } from './require-access-token';
 
 @Injectable()
 export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
@@ -20,6 +21,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
       scope: ['user:email'],
       allRawEmails: true,
     });
+    requireAccessToken(this._oauth2);
   }
 
   async validate(
