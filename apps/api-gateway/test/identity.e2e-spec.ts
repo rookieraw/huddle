@@ -117,8 +117,20 @@ describe('Identity (e2e)', () => {
     email_verified: boolean;
   }): ScriptedAnswer[] => [tokenGranted('google'), googleProfile(profile)];
 
-  const googleCallback = () =>
-    api().get('/auth/oauth/google/callback').query({ code: 'provider-code' });
+  const githubProfile = jsonAnswer(
+    'GET',
+    providerEndpoints.github.profile,
+    200,
+    {
+      id: 4242,
+      login: 'adalovelace',
+    },
+  );
+
+  const callbackWithCode = (provider: ProviderName) =>
+    api()
+      .get(`/auth/oauth/${provider}/callback`)
+      .query({ code: 'provider-code' });
 
   // How each provider rejects an authorization code: Google answers 400
   // with an OAuth error; GitHub answers 200 with an error and no token.
@@ -134,6 +146,21 @@ describe('Identity (e2e)', () => {
       body: 'error=bad_verification_code&error_description=The+code+passed+is+incorrect+or+expired.',
     },
   };
+
+  const failedFetch = (url: string): ScriptedAnswer => ({
+    method: 'GET',
+    url,
+    status: 500,
+    body: '',
+  });
+
+  // A profile body that is not JSON: the library cannot parse it.
+  const unparseableProfile = (provider: ProviderName): ScriptedAnswer => ({
+    method: 'GET',
+    url: providerEndpoints[provider].profile,
+    status: 200,
+    body: 'not a profile',
+  });
 
   beforeAll(async () => {
     restoreEnvironment = applyPlaceholderIdentityEnvironment();
@@ -539,6 +566,50 @@ describe('Identity (e2e)', () => {
       },
     );
 
+    // A failed call to the provider is a provider-side failure.
+    it('rejects a Google callback whose code the provider rejects with OAUTH_AUTHENTICATION_FAILED', async () => {
+      controlledProviders.google.script(codeRejection.google);
+
+      expectOAuthFailure(await callbackWithCode('google'));
+    });
+
+    // The scripted token exchange must be used, so a code in the body is
+    // proven to reach it.
+    it.each(
+      providerNames.flatMap((provider) =>
+        (['query', 'body'] as const).map((location) => ({
+          provider,
+          location,
+        })),
+      ),
+    )(
+      'rejects a $provider callback whose profile fetch fails, with the code in the $location, with OAUTH_AUTHENTICATION_FAILED',
+      async ({ provider, location }) => {
+        controlledProviders[provider].script(
+          tokenGranted(provider),
+          failedFetch(providerEndpoints[provider].profile),
+        );
+        const callback = api().get(`/auth/oauth/${provider}/callback`);
+        const code = { code: 'provider-code' };
+
+        expectOAuthFailure(
+          await (location === 'query'
+            ? callback.query(code)
+            : callback.send(code)),
+        );
+      },
+    );
+
+    it('rejects a GitHub callback whose email fetch fails with OAUTH_AUTHENTICATION_FAILED', async () => {
+      controlledProviders.github.script(
+        tokenGranted('github'),
+        githubProfile,
+        failedFetch(providerEndpoints.github.emails),
+      );
+
+      expectOAuthFailure(await callbackWithCode('github'));
+    });
+
     it('rejects linking an existing account whose email the provider has not verified with OAUTH_AUTHENTICATION_FAILED', async () => {
       const user = await verifiedUser();
 
@@ -550,7 +621,7 @@ describe('Identity (e2e)', () => {
         }),
       );
 
-      expectOAuthFailure(await googleCallback());
+      expectOAuthFailure(await callbackWithCode('google'));
     });
 
     it('rejects linking an existing account that has not verified its email with OAUTH_AUTHENTICATION_FAILED', async () => {
@@ -564,7 +635,7 @@ describe('Identity (e2e)', () => {
         }),
       );
 
-      expectOAuthFailure(await googleCallback());
+      expectOAuthFailure(await callbackWithCode('google'));
     });
 
     it('rejects linking an account already linked to a different Google account with OAUTH_AUTHENTICATION_FAILED', async () => {
@@ -577,7 +648,7 @@ describe('Identity (e2e)', () => {
           email_verified: true,
         }),
       );
-      await googleCallback().expect(200);
+      await callbackWithCode('google').expect(200);
 
       controlledProviders.google.script(
         ...googleSignIn({
@@ -587,7 +658,7 @@ describe('Identity (e2e)', () => {
         }),
       );
 
-      expectOAuthFailure(await googleCallback());
+      expectOAuthFailure(await callbackWithCode('google'));
     });
   });
 
@@ -824,59 +895,50 @@ describe('Identity (e2e)', () => {
     });
 
     describe.each(providerNames)('%s OAuth callback', (provider) => {
-      const callbackPath = `/auth/oauth/${provider}/callback`;
+      it('returns 500 for an unparseable profile, logged by the framework at error', async () => {
+        controlledProviders[provider].script(
+          tokenGranted(provider),
+          unparseableProfile(provider),
+        );
 
-      it('exchanges a code in the body with the provider', async () => {
-        controlledProviders[provider].script(codeRejection[provider]);
+        await callbackWithCode(provider).expect(500);
 
-        await api()
-          .get(callbackPath)
-          .send({ code: 'provider-code' })
-          .expect(500);
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        expect(logger.error.mock.calls[0].at(-1)).toBe('ExceptionsHandler');
+      });
+    });
 
-        expect(controlledProviders[provider].receivedRequests).toEqual([
-          expect.objectContaining({
-            method: 'POST',
-            url: providerEndpoints[provider].token,
-          }),
-        ]);
+    describe('GitHub OAuth callback', () => {
+      it('returns 500 when GitHub rejects the code with HTTP 200', async () => {
+        controlledProviders.github.script(codeRejection.github);
+
+        await callbackWithCode('github').expect(500);
       });
 
-      it('returns 500 when the provider rejects the code', async () => {
-        controlledProviders[provider].script(codeRejection[provider]);
+      it('returns 500 for an empty email list', async () => {
+        controlledProviders.github.script(
+          tokenGranted('github'),
+          githubProfile,
+          {
+            method: 'GET',
+            url: providerEndpoints.github.emails,
+            status: 200,
+            body: '[]',
+          },
+        );
 
-        await api()
-          .get(callbackPath)
-          .query({ code: 'provider-code' })
-          .expect(500);
-      });
-
-      it('returns 500 when the profile fetch fails', async () => {
-        controlledProviders[provider].script(tokenGranted(provider), {
-          method: 'GET',
-          url: providerEndpoints[provider].profile,
-          status: 500,
-          body: '',
-        });
-
-        await api()
-          .get(callbackPath)
-          .query({ code: 'provider-code' })
-          .expect(500);
+        await callbackWithCode('github').expect(500);
       });
     });
 
     describe('Google OAuth callback profile', () => {
-      it('returns 500 for a profile without an email, logged by the framework at error', async () => {
+      it('returns 500 for a profile without an email', async () => {
         controlledProviders.google.script(
           tokenGranted('google'),
           googleProfile({ sub: nextProviderAccountId() }),
         );
 
-        await googleCallback().expect(500);
-
-        expect(logger.error).toHaveBeenCalledTimes(1);
-        expect(logger.error.mock.calls[0].at(-1)).toBe('ExceptionsHandler');
+        await callbackWithCode('google').expect(500);
       });
     });
   });

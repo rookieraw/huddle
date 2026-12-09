@@ -70,6 +70,33 @@ describe.each([
     expect(thrownBy(() => guard.handleRequest(refusal, false))).toBe(refusal);
   });
 
+  it('reports an error type of a provider library as a provider-side failure', () => {
+    class ProviderLibraryError extends Error {}
+
+    expect(
+      thrownBy(() =>
+        guard.handleRequest(
+          new ProviderLibraryError('Failed to fetch user profile'),
+          false,
+        ),
+      ),
+    ).toBeInstanceOf(OAuthProviderFailureError);
+  });
+
+  it.each([
+    Error,
+    TypeError,
+    SyntaxError,
+    RangeError,
+    ReferenceError,
+    EvalError,
+    URIError,
+  ])('rethrows a %p unchanged as an unexpected failure', (ErrorType) => {
+    const failure = new ErrorType('Failed to parse user profile');
+
+    expect(thrownBy(() => guard.handleRequest(failure, false))).toBe(failure);
+  });
+
   it('returns the signed-in user', () => {
     const user = { id: 'user-123' };
 
