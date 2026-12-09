@@ -1,3 +1,4 @@
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { OAuthProfileResult } from './oauth-profile-result';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 
@@ -24,8 +25,9 @@ export function mapGithubProfile(
 ): OAuthProfileResult {
   const emails = profile.emails ?? [];
   const primaryEmail = emails.find((e) => e.primary) ?? emails[0];
+  // Identity accounts need an email address.
   if (!primaryEmail) {
-    throw new Error('GitHub profile did not include an email address');
+    throw new OAuthAuthenticationFailedError();
   }
 
   return {

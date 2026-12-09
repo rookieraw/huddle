@@ -1,3 +1,5 @@
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
+import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
 import { mapGithubProfile, GithubOAuthProfile } from './github-profile.mapper';
 
 function buildProfile(
@@ -62,8 +64,12 @@ describe('mapGithubProfile', () => {
     expect(result.email).toBe('only@example.com');
   });
 
-  it('throws when the profile has no email address', () => {
-    expect(() => mapGithubProfile(buildProfile({ emails: [] }))).toThrow();
+  it('refuses a profile without an email address as an OAuth authentication failure', () => {
+    const map = () => mapGithubProfile(buildProfile({ emails: [] }));
+
+    expect(map).toThrow(OAuthAuthenticationFailedError);
+    // No failed call to the provider: it answered with a profile.
+    expect(map).not.toThrow(OAuthProviderFailureError);
   });
 
   it('extracts the provider display name when present', () => {

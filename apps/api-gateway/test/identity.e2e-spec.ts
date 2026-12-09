@@ -621,6 +621,15 @@ describe('Identity (e2e)', () => {
       expectOAuthFailure(await callbackWithCode('github'));
     });
 
+    it('rejects a Google callback whose profile has no email address with OAUTH_AUTHENTICATION_FAILED', async () => {
+      controlledProviders.google.script(
+        tokenGranted('google'),
+        googleProfile({ sub: nextProviderAccountId() }),
+      );
+
+      expectOAuthFailure(await callbackWithCode('google'));
+    });
+
     it('rejects linking an existing account whose email the provider has not verified with OAUTH_AUTHENTICATION_FAILED', async () => {
       const user = await verifiedUser();
 
@@ -933,17 +942,6 @@ describe('Identity (e2e)', () => {
         );
 
         await callbackWithCode('github').expect(500);
-      });
-    });
-
-    describe('Google OAuth callback profile', () => {
-      it('returns 500 for a profile without an email', async () => {
-        controlledProviders.google.script(
-          tokenGranted('google'),
-          googleProfile({ sub: nextProviderAccountId() }),
-        );
-
-        await callbackWithCode('google').expect(500);
       });
     });
   });
