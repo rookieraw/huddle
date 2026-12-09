@@ -329,9 +329,9 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['post', '/auth/login', [400, 401, 403, 500]],
       ['post', '/auth/refresh', [400, 401, 500]],
       ['post', '/auth/logout', [400, 401, 403, 500]],
-      ['get', '/auth/oauth/google', []],
+      ['get', '/auth/oauth/google', [401, 500]],
       ['get', '/auth/oauth/google/callback', [401, 500]],
-      ['get', '/auth/oauth/github', []],
+      ['get', '/auth/oauth/github', [401, 500]],
       ['get', '/auth/oauth/github/callback', [401, 500]],
       ['get', '/users/me', [401, 500]],
     ];
@@ -444,6 +444,18 @@ describe('Identity OpenAPI description (e2e)', () => {
       [
         'get',
         '/auth/oauth/github/callback',
+        401,
+        { OAUTH_AUTHENTICATION_FAILED: 'Provider authentication failed.' },
+      ],
+      [
+        'get',
+        '/auth/oauth/google',
+        401,
+        { OAUTH_AUTHENTICATION_FAILED: 'Provider authentication failed.' },
+      ],
+      [
+        'get',
+        '/auth/oauth/github',
         401,
         { OAUTH_AUTHENTICATION_FAILED: 'Provider authentication failed.' },
       ],
@@ -617,6 +629,10 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['post', '/auth/logout', 403, /another user/i],
       ['get', '/auth/oauth/google/callback', 401, /safely linked/i],
       ['get', '/auth/oauth/github/callback', 401, /safely linked/i],
+      ['get', '/auth/oauth/google', 401, /provider result/i],
+      ['get', '/auth/oauth/github', 401, /provider result/i],
+      ['get', '/auth/oauth/google', 500, /unexpected/i],
+      ['get', '/auth/oauth/github', 500, /unexpected/i],
       ['get', '/users/me', 401, /expired/i],
     ])(
       'states the contract situation of %s %s for status %i',

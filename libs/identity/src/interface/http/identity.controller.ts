@@ -43,14 +43,19 @@ import {
   VALIDATION_FAILURE,
 } from './identity-error-responses.decorator';
 import { IdentityErrorHandling } from './identity-error-handling.decorator';
-import { GoogleAuthGuard } from '../../infrastructure/passport/google-auth.guard';
-import { GithubAuthGuard } from '../../infrastructure/passport/github-auth.guard';
 import { JwtAuthGuard } from '../../infrastructure/passport/jwt-auth.guard';
 import {
   GithubCallbackGuard,
   GoogleCallbackGuard,
 } from '../../infrastructure/passport/oauth-callback.guard';
+import {
+  GithubAuthGuard,
+  GoogleAuthGuard,
+} from '../../infrastructure/passport/oauth-start.guard';
 import { AuthenticatedUser } from '../../infrastructure/passport/jwt.strategy';
+
+const OAUTH_START_PROVIDER_RESULT =
+  'A provider result is present: an error in the query, or a code in the query or the body. A provider result belongs to the callback, so the start route neither redirects nor processes it.';
 
 @Controller('auth')
 export class IdentityController {
@@ -232,7 +237,17 @@ export class IdentityController {
       },
     },
   })
+  @ApiIdentityErrorResponses({
+    500: UNEXPECTED_FAILURE,
+  })
+  @ApiIdentityEnvelopeErrorResponses({
+    401: {
+      description: OAUTH_START_PROVIDER_RESULT,
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+  })
   @UseGuards(GoogleAuthGuard)
+  @IdentityErrorHandling()
   googleLogin() {
     // Guard redirects to Google's consent screen; this body never runs.
   }
@@ -280,7 +295,17 @@ export class IdentityController {
       },
     },
   })
+  @ApiIdentityErrorResponses({
+    500: UNEXPECTED_FAILURE,
+  })
+  @ApiIdentityEnvelopeErrorResponses({
+    401: {
+      description: OAUTH_START_PROVIDER_RESULT,
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+  })
   @UseGuards(GithubAuthGuard)
+  @IdentityErrorHandling()
   githubLogin() {
     // Guard redirects to GitHub's consent screen; this body never runs.
   }

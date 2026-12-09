@@ -2,7 +2,7 @@ import { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { LoggerService } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import request, { Response } from 'supertest';
+import request, { Response, Test } from 'supertest';
 import {
   ControlledOAuthProvider,
   jsonAnswer,
@@ -161,6 +161,17 @@ describe('Identity (e2e)', () => {
     status: 200,
     body: 'not a profile',
   });
+
+  const expectOAuthFailure = (response: Response): void => {
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: {
+        code: 'OAUTH_AUTHENTICATION_FAILED',
+        message: 'Provider authentication failed.',
+      },
+    });
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
+  };
 
   beforeAll(async () => {
     restoreEnvironment = applyPlaceholderIdentityEnvironment();
@@ -528,19 +539,6 @@ describe('Identity (e2e)', () => {
   });
 
   describe('OAuth callback rejection', () => {
-    const expectOAuthFailure = (response: Response): void => {
-      expect(response.status).toBe(401);
-      expect(response.body).toEqual({
-        error: {
-          code: 'OAUTH_AUTHENTICATION_FAILED',
-          message: 'Provider authentication failed.',
-        },
-      });
-      expect(response.headers['www-authenticate']).toBe(
-        'Bearer realm="huddle"',
-      );
-    };
-
     // No provider request is scripted: a provider error ends the callback
     // before any exchange, and an unscripted request would fail the test.
     it.each(
@@ -680,6 +678,42 @@ describe('Identity (e2e)', () => {
 
       expectOAuthFailure(await callbackWithCode('google'));
     });
+  });
+
+  // A start route only begins a provider sign-in. No provider request is
+  // scripted: an unscripted request, such as a code exchange, would fail the
+  // test.
+  describe('OAuth start rejection', () => {
+    const providerResults: Array<[string, (start: Test) => Test]> = [
+      [
+        'error=access_denied',
+        (start) => start.query({ error: 'access_denied' }),
+      ],
+      ['error=server_error', (start) => start.query({ error: 'server_error' })],
+      [
+        'a code in the query',
+        (start) => start.query({ code: 'provider-code' }),
+      ],
+      ['a code in the body', (start) => start.send({ code: 'provider-code' })],
+    ];
+
+    it.each(
+      providerNames.flatMap((provider) =>
+        providerResults.map(([result, carrying]) => ({
+          provider,
+          result,
+          carrying,
+        })),
+      ),
+    )(
+      'rejects a $provider start request carrying $result with OAUTH_AUTHENTICATION_FAILED',
+      async ({ provider, carrying }) => {
+        const response = await carrying(api().get(`/auth/oauth/${provider}`));
+
+        expectOAuthFailure(response);
+        expect(response.headers.location).toBeUndefined();
+      },
+    );
   });
 
   describe('input validation', () => {
@@ -869,51 +903,6 @@ describe('Identity (e2e)', () => {
   // Today's behavior that the stable error envelope changes. Each test pins
   // the current outcome so that the change is visible when it happens.
   describe('characterization: current error behavior', () => {
-    const expectNoChallenge = (response: Response): void => {
-      expect(response.headers['www-authenticate']).toBeUndefined();
-    };
-
-    describe.each(providerNames)('%s OAuth start', (provider) => {
-      const startPath = `/auth/oauth/${provider}`;
-      const tokenRequest = {
-        method: 'POST',
-        url: providerEndpoints[provider].token,
-      };
-
-      it('returns 401 for error=access_denied', async () => {
-        const response = await api()
-          .get(startPath)
-          .query({ error: 'access_denied' });
-
-        expect(response.status).toBe(401);
-        expectNoChallenge(response);
-      });
-
-      it('returns 500 for another provider error', async () => {
-        await api().get(startPath).query({ error: 'server_error' }).expect(500);
-      });
-
-      it('exchanges a code in the query with the provider', async () => {
-        controlledProviders[provider].script(codeRejection[provider]);
-
-        await api().get(startPath).query({ code: 'provider-code' }).expect(500);
-
-        expect(controlledProviders[provider].receivedRequests).toEqual([
-          expect.objectContaining(tokenRequest),
-        ]);
-      });
-
-      it('exchanges a code in the body with the provider', async () => {
-        controlledProviders[provider].script(codeRejection[provider]);
-
-        await api().get(startPath).send({ code: 'provider-code' }).expect(500);
-
-        expect(controlledProviders[provider].receivedRequests).toEqual([
-          expect.objectContaining(tokenRequest),
-        ]);
-      });
-    });
-
     describe.each(providerNames)('%s OAuth callback', (provider) => {
       it('returns 500 for an unparseable profile, logged by the framework at error', async () => {
         controlledProviders[provider].script(

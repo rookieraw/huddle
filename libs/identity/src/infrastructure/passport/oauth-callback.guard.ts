@@ -8,6 +8,7 @@ import type { Request } from 'express';
 import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
 import type { OAuthProviderName } from '../../domain/user.entity';
+import { carriesAuthorizationCode } from './authorization-code';
 
 @Injectable()
 export class GoogleCallbackGuard extends oauthCallbackGuard('google') {}
@@ -53,19 +54,6 @@ function oauthCallbackGuard(provider: OAuthProviderName) {
       return user;
     }
   };
-}
-
-// The same test passport-oauth2 applies before exchanging a code: a code
-// that is absent or empty, in the query and in the body, makes it redirect.
-function carriesAuthorizationCode(request: Request): boolean {
-  const body: unknown = request.body;
-
-  return (
-    Boolean(request.query.code) ||
-    (typeof body === 'object' &&
-      body !== null &&
-      Boolean((body as { code?: unknown }).code))
-  );
 }
 
 /**

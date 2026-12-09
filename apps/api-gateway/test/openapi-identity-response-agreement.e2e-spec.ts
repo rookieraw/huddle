@@ -278,6 +278,22 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
       },
     },
     {
+      name: 'Google start rejects a provider result',
+      method: 'get',
+      template: '/auth/oauth/google',
+      status: 401,
+      perform: () =>
+        api().get('/auth/oauth/google').query({ error: 'access_denied' }),
+    },
+    {
+      name: 'GitHub start rejects a provider result',
+      method: 'get',
+      template: '/auth/oauth/github',
+      status: 401,
+      perform: () =>
+        api().get('/auth/oauth/github').query({ error: 'access_denied' }),
+    },
+    {
       name: 'Google callback rejects a denied authorization',
       method: 'get',
       template: '/auth/oauth/google/callback',

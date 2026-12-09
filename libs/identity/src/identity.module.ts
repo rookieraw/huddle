@@ -35,13 +35,15 @@ import { UserProfileQueryApi } from './application/apis/user-profile-query-api';
 import { GoogleStrategy } from './infrastructure/passport/google.strategy';
 import { GithubStrategy } from './infrastructure/passport/github.strategy';
 import { JwtStrategy } from './infrastructure/passport/jwt.strategy';
-import { GoogleAuthGuard } from './infrastructure/passport/google-auth.guard';
-import { GithubAuthGuard } from './infrastructure/passport/github-auth.guard';
 import { JwtAuthGuard } from './infrastructure/passport/jwt-auth.guard';
 import {
   GithubCallbackGuard,
   GoogleCallbackGuard,
 } from './infrastructure/passport/oauth-callback.guard';
+import {
+  GithubAuthGuard,
+  GoogleAuthGuard,
+} from './infrastructure/passport/oauth-start.guard';
 import { IdentityController } from './interface/http/identity.controller';
 import { UsersController } from './interface/http/users.controller';
 

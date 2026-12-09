@@ -868,6 +868,83 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A provider result is present: an error in the query, or a code in the query or the body. A provider result belongs to the callback, so the start route neither redirects nor processes it.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected infrastructure failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "statusCode": {
+                          "type": "integer",
+                          "enum": [
+                            500
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "summary": "",
@@ -989,6 +1066,83 @@
                 "description": "The provider authorization location for the browser.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A provider result is present: an error in the query, or a code in the query or the body. A provider result belongs to the callback, so the start route neither redirects nor processes it.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected infrastructure failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "statusCode": {
+                          "type": "integer",
+                          "enum": [
+                            500
+                          ]
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
