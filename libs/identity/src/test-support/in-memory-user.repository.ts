@@ -1,4 +1,5 @@
 import { User } from '../domain/user.entity';
+import { EmailAlreadyRegisteredError } from '../application/errors/email-already-registered.error';
 import type {
   UserProfileProjection,
   UserRepository,
@@ -53,6 +54,11 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   async save(user: User): Promise<void> {
+    // Like the database, refuse a second user with an email already stored.
+    const stored = this.usersByEmail.get(user.getEmail());
+    if (stored && stored.id !== user.id) {
+      throw new EmailAlreadyRegisteredError();
+    }
     this.usersByEmail.set(user.getEmail(), user);
   }
 }

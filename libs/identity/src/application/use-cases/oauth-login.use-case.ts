@@ -1,6 +1,7 @@
 import { DomainError } from '@huddle/shared-kernel';
 import { OAuthProviderName, User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
+import { EmailAlreadyRegisteredError } from '../errors/email-already-registered.error';
 import { OAuthAuthenticationFailedError } from '../errors/oauth-authentication-failed.error';
 import { UserRepository } from '../ports/user.repository.port';
 
@@ -60,7 +61,15 @@ export class OAuthLoginUseCase {
       providerId,
       resolvedDisplayName,
     );
-    await this.userRepository.save(user);
+    try {
+      await this.userRepository.save(user);
+    } catch (error) {
+      // Another sign-in registered the email after the lookup above.
+      if (error instanceof EmailAlreadyRegisteredError) {
+        throw new OAuthAuthenticationFailedError();
+      }
+      throw error;
+    }
     return user;
   }
 }

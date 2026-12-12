@@ -227,6 +227,28 @@ describe('OAuthLoginUseCase', () => {
     ).rejects.toBeInstanceOf(OAuthAuthenticationFailedError);
   });
 
+  it('refuses the sign-in when another sign-in registers the same email first', async () => {
+    const repository = new InMemoryUserRepository();
+    const { user: firstToRegister } = User.registerViaOAuth(
+      'ada@example.com',
+      'github',
+      'github-id-456',
+    );
+    await repository.save(firstToRegister);
+    // The race: this sign-in looked the email up before the other one saved.
+    jest.spyOn(repository, 'findByEmail').mockResolvedValueOnce(null);
+    const useCase = new OAuthLoginUseCase(repository);
+
+    await expect(
+      useCase.execute({
+        provider: 'google',
+        providerId: 'google-sub-123',
+        email: 'ada@example.com',
+        emailVerifiedByProvider: true,
+      }),
+    ).rejects.toBeInstanceOf(OAuthAuthenticationFailedError);
+  });
+
   describe('display name', () => {
     it('uses the provider-supplied display name when present', async () => {
       const repository = new InMemoryUserRepository();
