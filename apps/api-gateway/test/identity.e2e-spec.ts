@@ -945,4 +945,61 @@ describe('Identity (e2e)', () => {
       expectInternalError(await callbackWithCode('github'));
     });
   });
+
+  describe('outcome logging', () => {
+    const filterEntries = (method: jest.Mock<void, unknown[]>) =>
+      method.mock.calls.filter(
+        (call) => call.at(-1) === 'IdentityExceptionFilter',
+      );
+
+    it('logs a refused sign-in once at info', async () => {
+      const user = await verifiedUser();
+
+      await api()
+        .post('/auth/login')
+        .send({ email: user.email, password: 'a-different-password' })
+        .expect(401);
+
+      expect(filterEntries(logger.log)).toEqual([
+        [
+          'INVALID_CREDENTIALS in login: InvalidCredentialsError',
+          'IdentityExceptionFilter',
+        ],
+      ]);
+      expect(filterEntries(logger.warn)).toEqual([]);
+    });
+
+    it('logs a provider-side failure once at warn', async () => {
+      await api()
+        .get('/auth/oauth/google/callback')
+        .query({ error: 'server_error' })
+        .expect(401);
+
+      expect(filterEntries(logger.warn)).toEqual([
+        [
+          'OAUTH_AUTHENTICATION_FAILED in googleCallback: OAuthProviderFailureError',
+          'IdentityExceptionFilter',
+        ],
+      ]);
+      expect(filterEntries(logger.log)).toEqual([]);
+    });
+
+    // A guard rather than RED evidence: it is not logged today either.
+    it('does not log a registration with an email already registered', async () => {
+      const user = await registerUser();
+
+      await api()
+        .post('/auth/register')
+        .send({
+          email: user.email,
+          password: 'a-valid-password',
+          displayName: 'Ada Lovelace',
+        })
+        .expect(409);
+
+      expect(filterEntries(logger.log)).toEqual([]);
+      expect(filterEntries(logger.warn)).toEqual([]);
+      expect(filterEntries(logger.error)).toEqual([]);
+    });
+  });
 });

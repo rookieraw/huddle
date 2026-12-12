@@ -3,7 +3,17 @@ import {
   Logger,
   type ArgumentsHost,
 } from '@nestjs/common';
+import { AuthenticationRequiredError } from '../../application/errors/authentication-required.error';
+import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
+import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
+import { ForbiddenError } from '../../application/errors/forbidden.error';
+import { InvalidCredentialsError } from '../../application/errors/invalid-credentials.error';
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
+import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
+import { RefreshTokenInvalidError } from '../../application/errors/refresh-token-invalid.error';
+import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import { IdentityExceptionFilter } from './identity-exception.filter';
+import type { IdentityOperation } from './identity-operation';
 
 const internalError = {
   error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' },
@@ -126,6 +136,100 @@ describe('IdentityExceptionFilter', () => {
 
       expect(response.statusCode).toBe(500);
       expect(response.body).toEqual(internalError);
+    });
+  });
+
+  // One entry per logged outcome: the code, the operation and the type
+  // names, at the level the outcome calls for.
+  describe('logging of classified outcomes', () => {
+    let loggedInfo: jest.SpyInstance;
+    let loggedWarning: jest.SpyInstance;
+    let loggedError: jest.SpyInstance;
+
+    beforeEach(() => {
+      loggedInfo = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+      loggedWarning = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      loggedError = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each<[IdentityOperation, Error, string]>([
+      [
+        'logout',
+        new AuthenticationRequiredError(),
+        'AUTHENTICATION_REQUIRED in logout: AuthenticationRequiredError',
+      ],
+      [
+        'login',
+        new InvalidCredentialsError(),
+        'INVALID_CREDENTIALS in login: InvalidCredentialsError',
+      ],
+      [
+        'login',
+        new EmailNotVerifiedError(),
+        'EMAIL_NOT_VERIFIED in login: EmailNotVerifiedError',
+      ],
+      [
+        'refresh',
+        new RefreshTokenInvalidError(),
+        'REFRESH_TOKEN_INVALID in refresh: RefreshTokenInvalidError',
+      ],
+      ['logout', new ForbiddenError(), 'FORBIDDEN in logout: ForbiddenError'],
+      [
+        'githubCallback',
+        new OAuthAuthenticationFailedError(),
+        'OAUTH_AUTHENTICATION_FAILED in githubCallback: OAuthAuthenticationFailedError',
+      ],
+    ])('logs a refusal in %s at info: %p', (operation, refusal, entry) => {
+      new IdentityExceptionFilter(operation).catch(
+        refusal,
+        hostFor(recordedResponse()),
+      );
+
+      expect(loggedInfo.mock.calls).toEqual([[entry]]);
+      expect(loggedWarning).not.toHaveBeenCalled();
+      expect(loggedError).not.toHaveBeenCalled();
+    });
+
+    it('logs a provider-side failure at warn', () => {
+      new IdentityExceptionFilter('googleCallback').catch(
+        new OAuthProviderFailureError(),
+        hostFor(recordedResponse()),
+      );
+
+      expect(loggedWarning.mock.calls).toEqual([
+        [
+          'OAUTH_AUTHENTICATION_FAILED in googleCallback: OAuthProviderFailureError',
+        ],
+      ]);
+      expect(loggedInfo).not.toHaveBeenCalled();
+      expect(loggedError).not.toHaveBeenCalled();
+    });
+
+    // A guard rather than RED evidence: other client errors are not logged
+    // today either.
+    it.each<[IdentityOperation, Error]>([
+      ['register', validationFailure(['email'])],
+      ['register', new EmailAlreadyRegisteredError()],
+      ['verify', new VerificationTokenInvalidError()],
+    ])('does not log another client error in %s: %p', (operation, error) => {
+      new IdentityExceptionFilter(operation).catch(
+        error,
+        hostFor(recordedResponse()),
+      );
+
+      expect(loggedInfo).not.toHaveBeenCalled();
+      expect(loggedWarning).not.toHaveBeenCalled();
+      expect(loggedError).not.toHaveBeenCalled();
     });
   });
 

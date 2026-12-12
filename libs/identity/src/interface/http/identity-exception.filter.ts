@@ -13,6 +13,7 @@ import { EmailNotVerifiedError } from '../../application/errors/email-not-verifi
 import { ForbiddenError } from '../../application/errors/forbidden.error';
 import { InvalidCredentialsError } from '../../application/errors/invalid-credentials.error';
 import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
+import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
 import { RefreshTokenInvalidError } from '../../application/errors/refresh-token-invalid.error';
 import { VerificationTokenInvalidError } from '../../application/errors/verification-token-invalid.error';
 import {
@@ -28,7 +29,8 @@ type ValidationDetail = { field: string; message: string };
 /**
  * Writes the stable application error envelope for every error of one
  * operation. An error that no rule classifies is INTERNAL_ERROR, never a
- * guessed client error, and is logged at error by its type names alone.
+ * guessed client error. Each outcome is logged at its level, by its code,
+ * the operation and its type names alone.
  */
 @Catch()
 export class IdentityExceptionFilter implements ExceptionFilter {
@@ -38,16 +40,18 @@ export class IdentityExceptionFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
-    const outcome = classifiedOutcomeOf(this.operation, exception);
+    const { code, details } = classifiedOutcomeOf(
+      this.operation,
+      exception,
+    ) ?? { code: 'INTERNAL_ERROR' };
+    const level = logLevelOf(code, exception);
 
-    if (outcome === undefined) {
-      this.logger.error(
-        `INTERNAL_ERROR in ${this.operation}: ${typeNamesOf(exception)}`,
+    if (level !== undefined) {
+      this.logger[level](
+        `${code} in ${this.operation}: ${typeNamesOf(exception)}`,
       );
-      writeErrorResponse(response, 'INTERNAL_ERROR');
-      return;
     }
-    writeErrorResponse(response, outcome.code, outcome.details);
+    writeErrorResponse(response, code, details);
   }
 }
 
@@ -146,6 +150,37 @@ function codeOf(exception: unknown): IdentityErrorCode | undefined {
   }
   return undefined;
 }
+
+type LogLevel = 'log' | 'warn' | 'error';
+
+// A provider-side failure shares its code with the user's refusals, so its
+// type sets it apart: it may be Huddle's misconfiguration.
+function logLevelOf(
+  code: IdentityErrorCode,
+  exception: unknown,
+): LogLevel | undefined {
+  return exception instanceof OAuthProviderFailureError
+    ? 'warn'
+    : logLevels[code];
+}
+
+/**
+ * The level each outcome is logged at: refusals at info (Nest's `log`),
+ * outages and unexpected failures at error, and other client errors not at
+ * all. Every code must say.
+ */
+const logLevels: Record<IdentityErrorCode, LogLevel | undefined> = {
+  VALIDATION_FAILED: undefined,
+  EMAIL_ALREADY_REGISTERED: undefined,
+  VERIFICATION_TOKEN_INVALID: undefined,
+  INVALID_CREDENTIALS: 'log',
+  EMAIL_NOT_VERIFIED: 'log',
+  REFRESH_TOKEN_INVALID: 'log',
+  AUTHENTICATION_REQUIRED: 'log',
+  FORBIDDEN: 'log',
+  OAUTH_AUTHENTICATION_FAILED: 'log',
+  INTERNAL_ERROR: 'error',
+};
 
 /**
  * The class names of an error and of the errors along its cause chain, each
