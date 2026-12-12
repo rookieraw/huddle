@@ -8,8 +8,12 @@ import { Prisma, PrismaClient } from './generated/client';
 import { User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { UserDirectoryApi } from '../../application/apis/user-directory-api';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import { PrismaUserRepository } from './prisma-user.repository';
+
+// A connection to this address is refused at once.
+const refusedDatabaseUrl = 'postgresql://nobody:nobody@127.0.0.1:1/none';
 
 describe('PrismaUserRepository (integration)', () => {
   let container: StartedPostgreSqlContainer;
@@ -284,5 +288,115 @@ describe('PrismaUserRepository (integration)', () => {
 
     await expect(directoryApi.userExists('user-123')).resolves.toBe(true);
     await expect(directoryApi.userExists('missing-user')).resolves.toBe(false);
+  });
+
+  describe('when the database is unavailable', () => {
+    it.each<[string, (repository: PrismaUserRepository) => Promise<unknown>]>([
+      ['findByEmail', (r) => r.findByEmail('ada@example.com')],
+      ['findByVerificationToken', (r) => r.findByVerificationToken('token')],
+      ['findById', (r) => r.findById('user-123')],
+      ['findProfilesByIds', (r) => r.findProfilesByIds(['user-123'])],
+      [
+        'findByOAuthProvider',
+        (r) => r.findByOAuthProvider('google', 'google-sub-123'),
+      ],
+      [
+        'save',
+        (r) =>
+          r.save(
+            User.registerViaOAuth('ada@example.com', 'google', 'google-sub-123')
+              .user,
+          ),
+      ],
+    ])(
+      'reports %s on a refused connection as dependency unavailable',
+      async (_method, call) => {
+        await withRepositoryAt(refusedDatabaseUrl, async (unreachable) => {
+          await expect(call(unreachable)).rejects.toBeInstanceOf(
+            DependencyUnavailableError,
+          );
+        });
+      },
+    );
+
+    it('reports a role over its connection limit as dependency unavailable', async () => {
+      await prisma.$executeRawUnsafe(
+        "CREATE ROLE limited LOGIN PASSWORD 'limited' CONNECTION LIMIT 0",
+      );
+
+      await withRepositoryAt(
+        connectionUriAs('limited', 'limited'),
+        async (limited) => {
+          await expect(
+            limited.findByEmail('ada@example.com'),
+          ).rejects.toBeInstanceOf(DependencyUnavailableError);
+        },
+      );
+    });
+
+    it('reports a connection lost during a query as dependency unavailable', async () => {
+      await prisma.$transaction(
+        async (tx) => {
+          // The lookup waits on the lock until its backend is terminated.
+          await tx.$executeRaw`LOCK TABLE identity.users IN ACCESS EXCLUSIVE MODE`;
+          const lookup = repository
+            .findByEmail('ada@example.com')
+            .catch((error: unknown) => error);
+
+          await terminateBackendWaitingOnLock();
+
+          expect(await lookup).toBeInstanceOf(DependencyUnavailableError);
+        },
+        { timeout: 20000 },
+      );
+    });
+
+    it('leaves a failed authentication untranslated', async () => {
+      await withRepositoryAt(
+        connectionUriAs(container.getUsername(), 'wrong-password'),
+        async (rejected) => {
+          const lookup = rejected.findByEmail('ada@example.com');
+
+          await expect(lookup).rejects.toBeInstanceOf(
+            Prisma.PrismaClientKnownRequestError,
+          );
+          await expect(lookup).rejects.toMatchObject({ code: 'P1000' });
+        },
+      );
+    });
+
+    async function withRepositoryAt(
+      connectionString: string,
+      use: (repository: PrismaUserRepository) => Promise<void>,
+    ): Promise<void> {
+      const client = new PrismaClient({
+        adapter: new PrismaPg({ connectionString }),
+      });
+      try {
+        await use(new PrismaUserRepository(client));
+      } finally {
+        await client.$disconnect();
+      }
+    }
+
+    function connectionUriAs(username: string, password: string): string {
+      const url = new URL(container.getConnectionUri());
+      url.username = username;
+      url.password = password;
+      return url.toString();
+    }
+
+    async function terminateBackendWaitingOnLock(): Promise<void> {
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const terminated = await prisma.$queryRaw<unknown[]>`
+          SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid()`;
+        if (terminated.length > 0) {
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error('No query waited on the lock.');
+    }
   });
 });

@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from './generated/client';
 import { User, LinkedOAuthProvider } from '../../domain/user.entity';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
+import {
+  driverErrorCauseOf,
+  isRecord,
+  rethrowDatabaseError,
+} from './database-errors';
 import type {
   UserProfileProjection,
   UserRepository,
@@ -16,10 +21,12 @@ export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findByEmail(email: string): Promise<User | null> {
-    const record = await this.prisma.user.findUnique({
-      where: { email },
-      include: { oauthProviders: true },
-    });
+    const record = await this.prisma.user
+      .findUnique({
+        where: { email },
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -29,10 +36,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findByVerificationToken(token: string): Promise<User | null> {
-    const record = await this.prisma.user.findUnique({
-      where: { verificationToken: token },
-      include: { oauthProviders: true },
-    });
+    const record = await this.prisma.user
+      .findUnique({
+        where: { verificationToken: token },
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -42,10 +51,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findById(id: string): Promise<User | null> {
-    const record = await this.prisma.user.findUnique({
-      where: { id },
-      include: { oauthProviders: true },
-    });
+    const record = await this.prisma.user
+      .findUnique({
+        where: { id },
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -55,10 +66,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findProfilesByIds(userIds: string[]): Promise<UserProfileProjection[]> {
-    const records = await this.prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, displayName: true },
-    });
+    const records = await this.prisma.user
+      .findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, displayName: true },
+      })
+      .catch(rethrowDatabaseError);
 
     return records.map((record) => ({
       userId: record.id,
@@ -70,14 +83,16 @@ export class PrismaUserRepository implements UserRepository {
     provider: 'google' | 'github',
     providerId: string,
   ): Promise<User | null> {
-    const record = await this.prisma.user.findFirst({
-      where: {
-        oauthProviders: {
-          some: { provider, providerId },
+    const record = await this.prisma.user
+      .findFirst({
+        where: {
+          oauthProviders: {
+            some: { provider, providerId },
+          },
         },
-      },
-      include: { oauthProviders: true },
-    });
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -112,25 +127,28 @@ export class PrismaUserRepository implements UserRepository {
         },
       });
     } catch (error) {
-      throw isEmailUniqueViolation(error)
-        ? new EmailAlreadyRegisteredError()
-        : error;
+      if (isEmailUniqueViolation(error)) {
+        throw new EmailAlreadyRegisteredError();
+      }
+      rethrowDatabaseError(error);
     }
 
     for (const { provider, providerId } of user.getOAuthProviders()) {
-      await this.prisma.oAuthProvider.upsert({
-        where: {
-          provider_providerId: { provider, providerId },
-        },
-        create: {
-          provider,
-          providerId,
-          userId: user.id,
-        },
-        update: {
-          userId: user.id,
-        },
-      });
+      await this.prisma.oAuthProvider
+        .upsert({
+          where: {
+            provider_providerId: { provider, providerId },
+          },
+          create: {
+            provider,
+            providerId,
+            userId: user.id,
+          },
+          update: {
+            userId: user.id,
+          },
+        })
+        .catch(rethrowDatabaseError);
     }
   }
 
@@ -156,7 +174,6 @@ export class PrismaUserRepository implements UserRepository {
   }
 }
 
-// Recognized from the driver adapter's structured cause, never from a message.
 function isEmailUniqueViolation(error: unknown): boolean {
   if (
     !(error instanceof Prisma.PrismaClientKnownRequestError) ||
@@ -176,17 +193,4 @@ function isEmailUniqueViolation(error: unknown): boolean {
 
   const { fields } = cause.constraint;
   return Array.isArray(fields) && fields.length === 1 && fields[0] === 'email';
-}
-
-function driverErrorCauseOf(
-  error: Prisma.PrismaClientKnownRequestError,
-): Record<string, unknown> | undefined {
-  const driverError = error.meta?.driverAdapterError;
-  return isRecord(driverError) && isRecord(driverError.cause)
-    ? driverError.cause
-    : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

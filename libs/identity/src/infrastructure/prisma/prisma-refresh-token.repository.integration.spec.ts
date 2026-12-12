@@ -6,7 +6,11 @@ import {
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/client';
 import { RefreshToken } from '../../domain/refresh-token.entity';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { PrismaRefreshTokenRepository } from './prisma-refresh-token.repository';
+
+// A connection to this address is refused at once.
+const refusedDatabaseUrl = 'postgresql://nobody:nobody@127.0.0.1:1/none';
 
 describe('PrismaRefreshTokenRepository (integration)', () => {
   let container: StartedPostgreSqlContainer;
@@ -92,4 +96,27 @@ describe('PrismaRefreshTokenRepository (integration)', () => {
 
     expect(found).toHaveLength(2);
   });
+
+  it.each<
+    [string, (repository: PrismaRefreshTokenRepository) => Promise<unknown>]
+  >([
+    ['findByTokenHash', (r) => r.findByTokenHash('any-hash')],
+    ['findAllByUserId', (r) => r.findAllByUserId('user-123')],
+    ['save', (r) => r.save(RefreshToken.issue('user-123').refreshToken)],
+  ])(
+    'reports %s on a refused connection as dependency unavailable',
+    async (_method, call) => {
+      const unreachable = new PrismaClient({
+        adapter: new PrismaPg({ connectionString: refusedDatabaseUrl }),
+      });
+
+      try {
+        await expect(
+          call(new PrismaRefreshTokenRepository(unreachable)),
+        ).rejects.toBeInstanceOf(DependencyUnavailableError);
+      } finally {
+        await unreachable.$disconnect();
+      }
+    },
+  );
 });
