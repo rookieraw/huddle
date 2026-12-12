@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Catch,
   HttpStatus,
+  Logger,
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
@@ -25,45 +26,53 @@ import type { IdentityOperation } from './identity-operation';
 type ValidationDetail = { field: string; message: string };
 
 /**
- * Writes the stable application error envelope for the Identity errors that
- * have been migrated to it, for one operation. Errors of any other type are
- * not caught here and keep their current framework handling.
+ * Writes the stable application error envelope for every error of one
+ * operation. An error that no rule classifies is INTERNAL_ERROR, never a
+ * guessed client error, and is logged at error by its type names alone.
  */
-@Catch(
-  BadRequestException,
-  EmailAlreadyRegisteredError,
-  VerificationTokenInvalidError,
-  InvalidCredentialsError,
-  EmailNotVerifiedError,
-  RefreshTokenInvalidError,
-  AuthenticationRequiredError,
-  ForbiddenError,
-  OAuthAuthenticationFailedError,
-)
+@Catch()
 export class IdentityExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(IdentityExceptionFilter.name);
+
   constructor(readonly operation: IdentityOperation) {}
 
-  catch(exception: Error, host: ArgumentsHost): void {
+  catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
+    const outcome = classifiedOutcomeOf(this.operation, exception);
 
-    if (exception instanceof BadRequestException) {
-      const fields = failingFieldsOf(exception);
-
-      if (fields === undefined) {
-        // Temporary until the filter catches every error: keep the
-        // framework's answer instead of guessing a client error.
-        writeFrameworkResponse(response, exception);
-        return;
-      }
-      writeErrorResponse(
-        response,
-        'VALIDATION_FAILED',
-        validationDetailsOf(this.operation, fields),
+    if (outcome === undefined) {
+      this.logger.error(
+        `INTERNAL_ERROR in ${this.operation}: ${typeNamesOf(exception)}`,
       );
+      writeErrorResponse(response, 'INTERNAL_ERROR');
       return;
     }
-    writeErrorResponse(response, codeOf(exception));
+    writeErrorResponse(response, outcome.code, outcome.details);
   }
+}
+
+type ClassifiedOutcome = {
+  code: IdentityErrorCode;
+  details?: ValidationDetail[];
+};
+
+/** The outcome a rule classifies an error as, or undefined if none does. */
+function classifiedOutcomeOf(
+  operation: IdentityOperation,
+  exception: unknown,
+): ClassifiedOutcome | undefined {
+  if (exception instanceof BadRequestException) {
+    const fields = failingFieldsOf(exception);
+    const details =
+      fields === undefined ? undefined : validationDetailsOf(operation, fields);
+
+    return details === undefined
+      ? undefined
+      : { code: 'VALIDATION_FAILED', details };
+  }
+  const code = codeOf(exception);
+
+  return code === undefined ? undefined : { code };
 }
 
 /**
@@ -88,28 +97,28 @@ function failingFieldsOf(
   return undefined;
 }
 
-/** One detail per failing field, once each, in the validation table order. */
+/**
+ * One detail per failing field, once each, in the validation table order, or
+ * undefined if the table does not list a failing field: reached only if a
+ * request DTO declares a field its table does not list.
+ */
 function validationDetailsOf(
   operation: IdentityOperation,
   fields: readonly string[],
-): ValidationDetail[] {
+): ValidationDetail[] | undefined {
   const table = validationTableOf(operation) ?? {};
-  const unlisted = fields.filter(
-    (field) => !Object.prototype.hasOwnProperty.call(table, field),
-  );
 
-  // Reached only if a request DTO declares a field its table does not list.
-  if (unlisted.length > 0) {
-    throw new Error(
-      `IdentityExceptionFilter has no validation detail for ${unlisted.join(', ')} in ${operation}`,
-    );
+  if (
+    !fields.every((field) => Object.prototype.hasOwnProperty.call(table, field))
+  ) {
+    return undefined;
   }
   return Object.entries(table)
     .filter(([field]) => fields.includes(field))
     .map(([field, message]) => ({ field, message }));
 }
 
-function codeOf(exception: Error): IdentityErrorCode {
+function codeOf(exception: unknown): IdentityErrorCode | undefined {
   if (exception instanceof EmailAlreadyRegisteredError) {
     return 'EMAIL_ALREADY_REGISTERED';
   }
@@ -135,10 +144,25 @@ function codeOf(exception: Error): IdentityErrorCode {
   if (exception instanceof OAuthAuthenticationFailedError) {
     return 'OAUTH_AUTHENTICATION_FAILED';
   }
-  // Reached only if @Catch lists a type that has no code here.
-  throw new Error(
-    `IdentityExceptionFilter caught an error it has no code for: ${exception.name}`,
-  );
+  return undefined;
+}
+
+/**
+ * The class names of an error and of the errors along its cause chain, each
+ * once, joined by " <- ". Only names: messages may carry request values or
+ * library text. A value that is not an error is named by its type.
+ */
+function typeNamesOf(exception: unknown): string {
+  const names: string[] = [];
+  const seen = new Set<unknown>();
+  let current = exception;
+
+  while (current instanceof Error && !seen.has(current)) {
+    seen.add(current);
+    names.push(current.constructor.name);
+    current = current.cause;
+  }
+  return names.length > 0 ? names.join(' <- ') : typeof exception;
 }
 
 function writeErrorResponse(
@@ -154,19 +178,4 @@ function writeErrorResponse(
   response
     .status(status)
     .json({ error: { code, message, ...(details && { details }) } });
-}
-
-/** The answer Nest's default exception handling gives an HTTP exception. */
-function writeFrameworkResponse(
-  response: Response,
-  exception: BadRequestException,
-): void {
-  const body = exception.getResponse();
-  const status = exception.getStatus();
-
-  response
-    .status(status)
-    .json(
-      typeof body === 'object' ? body : { statusCode: status, message: body },
-    );
 }

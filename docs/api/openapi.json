@@ -152,20 +152,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -364,20 +380,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -520,20 +552,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -710,20 +758,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -828,20 +892,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -928,20 +1008,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1028,20 +1124,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1129,20 +1241,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1229,20 +1357,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1329,20 +1473,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3038,38 +3198,6 @@
       }
     },
     "schemas": {
-      "TransitionalIdentityErrorDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "integer",
-            "description": "The HTTP status of the response."
-          },
-          "message": {
-            "description": "Human-readable text: one message, or one message per failed validation rule.",
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            ]
-          },
-          "error": {
-            "type": "string",
-            "description": "The name of the HTTP status. It can be absent."
-          }
-        },
-        "description": "Transitional, framework-generated error body of the Identity operations. It describes what the framework produces today and is not the stable application error envelope: message may be a string or an array of strings, error may be absent, and statusCode carries the HTTP status. Clients must not branch on message.",
-        "required": [
-          "statusCode",
-          "message"
-        ]
-      },
       "RegisterUserDto": {
         "type": "object",
         "properties": {

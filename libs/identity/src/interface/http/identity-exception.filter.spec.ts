@@ -1,5 +1,13 @@
-import { BadRequestException, type ArgumentsHost } from '@nestjs/common';
+import {
+  BadRequestException,
+  Logger,
+  type ArgumentsHost,
+} from '@nestjs/common';
 import { IdentityExceptionFilter } from './identity-exception.filter';
+
+const internalError = {
+  error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' },
+};
 
 type RecordedResponse = {
   statusCode?: number;
@@ -107,26 +115,94 @@ describe('IdentityExceptionFilter', () => {
       });
     });
 
-    it("refuses a failing field that the operation's validation table does not list", () => {
-      expect(() =>
-        new IdentityExceptionFilter('login').catch(
-          validationFailure(['displayName']),
-          hostFor(recordedResponse()),
-        ),
-      ).toThrow(/displayName/);
+    // Reached only if a request DTO declares a field its table does not list.
+    it("answers a failing field that the operation's validation table does not list with INTERNAL_ERROR", () => {
+      const response = recordedResponse();
+
+      new IdentityExceptionFilter('login').catch(
+        validationFailure(['displayName']),
+        hostFor(response),
+      );
+
+      expect(response.statusCode).toBe(500);
+      expect(response.body).toEqual(internalError);
     });
   });
 
-  // Temporary until the filter catches every error: a BadRequestException
-  // without the pipe's structure is not expected on Identity routes, and
-  // keeps the framework's answer instead of a guessed client error.
-  it('answers a BadRequestException without field names as the framework does', () => {
-    const response = recordedResponse();
-    const exception = new BadRequestException('Unexpected request.');
+  describe('unexpected failures', () => {
+    let loggedError: jest.SpyInstance;
 
-    new IdentityExceptionFilter('register').catch(exception, hostFor(response));
+    beforeEach(() => {
+      loggedError = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+    });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.body).toEqual(exception.getResponse());
+    afterEach(() => {
+      loggedError.mockRestore();
+    });
+
+    it('answers an error of an unclassified type with INTERNAL_ERROR and no challenge', () => {
+      const response = recordedResponse();
+
+      new IdentityExceptionFilter('register').catch(
+        new TypeError('Cannot read properties of undefined'),
+        hostFor(response),
+      );
+
+      expect(response.statusCode).toBe(500);
+      expect(response.body).toEqual(internalError);
+      expect(response.headers).toEqual({});
+    });
+
+    // The pipe always reports field names, so another BadRequestException
+    // is not a client error Identity can name.
+    it('answers a BadRequestException without field names with INTERNAL_ERROR', () => {
+      const response = recordedResponse();
+
+      new IdentityExceptionFilter('register').catch(
+        new BadRequestException('Unexpected request.'),
+        hostFor(response),
+      );
+
+      expect(response.statusCode).toBe(500);
+      expect(response.body).toEqual(internalError);
+    });
+
+    it('logs it at error with the code, the operation, and the type names along its cause chain, but no message', () => {
+      class DatabaseFailure extends Error {}
+      const failure = new Error('OAuth sign-in failed unexpectedly.', {
+        cause: new DatabaseFailure('Connection to db.internal lost.'),
+      });
+
+      new IdentityExceptionFilter('googleCallback').catch(
+        failure,
+        hostFor(recordedResponse()),
+      );
+
+      expect(loggedError.mock.calls).toEqual([
+        ['INTERNAL_ERROR in googleCallback: Error <- DatabaseFailure'],
+      ]);
+    });
+
+    it('names each type of a looping cause chain once, and skips a cause that is not an error', () => {
+      const looping = new Error('First.');
+      looping.cause = new RangeError('Second.', { cause: looping });
+      const withText = new TypeError('Failed.', { cause: 'database text' });
+
+      new IdentityExceptionFilter('login').catch(
+        looping,
+        hostFor(recordedResponse()),
+      );
+      new IdentityExceptionFilter('login').catch(
+        withText,
+        hostFor(recordedResponse()),
+      );
+
+      expect(loggedError.mock.calls).toEqual([
+        ['INTERNAL_ERROR in login: Error <- RangeError'],
+        ['INTERNAL_ERROR in login: TypeError'],
+      ]);
+    });
   });
 });

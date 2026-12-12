@@ -37,9 +37,7 @@ import { RegisteredUserDto } from './dto/registered-user.dto';
 import { VerifiedUserDto } from './dto/verified-user.dto';
 import { VerifyEmailQueryDto } from './dto/verify-email-query.dto';
 import {
-  ApiIdentityEnvelopeErrorResponses,
   ApiIdentityErrorResponses,
-  UNEXPECTED_FAILURE,
   VALIDATION_FAILURE,
 } from './identity-error-responses.decorator';
 import { IdentityErrorHandling } from './identity-error-handling.decorator';
@@ -80,9 +78,6 @@ export class IdentityController {
     description: 'The account is created and awaits email verification.',
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     409: {
       description: 'The email is already registered.',
@@ -113,9 +108,6 @@ export class IdentityController {
     description: 'The credentials are valid, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     401: {
       description: 'The email or password is invalid.',
@@ -145,9 +137,6 @@ export class IdentityController {
       'The refresh token is rotated, and a new token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     401: {
       description:
@@ -169,9 +158,6 @@ export class IdentityController {
       'The refresh token is revoked, or was already unknown. The response has no content.',
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
     401: {
       description: 'The access token is missing or unusable.',
@@ -198,9 +184,6 @@ export class IdentityController {
     description: 'The email address is verified.',
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     400: {
       description:
         'The verification token is absent, empty or repeated, or it is unknown, expired or already used.',
@@ -238,9 +221,6 @@ export class IdentityController {
     },
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     401: {
       description: OAUTH_START_PROVIDER_RESULT,
       codes: ['OAUTH_AUTHENTICATION_FAILED'],
@@ -264,9 +244,6 @@ export class IdentityController {
       'The provider authentication is verified, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     401: {
       description:
         'The provider authentication failed, or the provider email cannot be safely linked.',
@@ -296,9 +273,6 @@ export class IdentityController {
     },
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     401: {
       description: OAUTH_START_PROVIDER_RESULT,
       codes: ['OAUTH_AUTHENTICATION_FAILED'],
@@ -322,9 +296,6 @@ export class IdentityController {
       'The provider authentication is verified, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    500: UNEXPECTED_FAILURE,
-  })
-  @ApiIdentityEnvelopeErrorResponses({
     401: {
       description:
         'The provider authentication failed, or the provider email cannot be safely linked.',

@@ -336,10 +336,9 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['get', '/users/me', [401, 500]],
     ];
 
-    // Responses that already use the stable application error envelope, with
-    // their codes and fixed messages, and for VALIDATION_FAILED the detail
-    // message of each field in table order. Every other error response is
-    // still transitional.
+    // Every error response, with the stable application error envelope's
+    // codes and fixed messages, and for VALIDATION_FAILED the detail message
+    // of each field in table order.
     type EnvelopeResponse = [
       string,
       string,
@@ -459,27 +458,13 @@ describe('Identity OpenAPI description (e2e)', () => {
         401,
         { OAUTH_AUTHENTICATION_FAILED: 'Provider authentication failed.' },
       ],
+      ...errorStatuses.map(([method, path]): EnvelopeResponse => [
+        method,
+        path,
+        500,
+        { INTERNAL_ERROR: 'An unexpected error occurred.' },
+      ]),
     ];
-
-    const isEnvelopeResponse = (method: string, path: string, status: number) =>
-      envelopeResponses.some(
-        ([envelopeMethod, envelopePath, envelopeStatus]) =>
-          envelopeMethod === method &&
-          envelopePath === path &&
-          envelopeStatus === status,
-      );
-
-    const triples: Array<[string, string, number]> = errorStatuses
-      .flatMap(([method, path, statuses]) =>
-        statuses.map((status): [string, string, number] => [
-          method,
-          path,
-          status,
-        ]),
-      )
-      .filter(
-        ([method, path, status]) => !isEnvelopeResponse(method, path, status),
-      );
 
     const responseOf = (method: string, path: string, status: number) =>
       document.paths[path]?.[method]?.responses?.[String(status)];
@@ -578,25 +563,24 @@ describe('Identity OpenAPI description (e2e)', () => {
       },
     );
 
-    it.each(triples)(
-      'narrows the transitional error schema of %s %s to status %i',
-      (method, path, status) => {
-        expect(
-          responseOf(method, path, status)?.content?.['application/json']
-            ?.schema,
-        ).toEqual({
-          allOf: [
-            { $ref: '#/components/schemas/TransitionalIdentityErrorDto' },
-            {
-              type: 'object',
-              properties: {
-                statusCode: { type: 'integer', enum: [status] },
-              },
-            },
-          ],
-        });
-      },
-    );
+    // A guard rather than RED evidence: no error status escapes the envelope
+    // checks above.
+    it('checks every contract error status as an envelope response', () => {
+      const keyOf = (method: string, path: string, status: number) =>
+        `${method} ${path} ${status}`;
+
+      expect(
+        envelopeResponses
+          .map(([method, path, status]) => keyOf(method, path, status))
+          .sort(),
+      ).toEqual(
+        errorStatuses
+          .flatMap(([method, path, statuses]) =>
+            statuses.map((status) => keyOf(method, path, status)),
+          )
+          .sort(),
+      );
+    });
 
     it.each<[string, string, number, RegExp]>([
       ['post', '/auth/register', 400, /validation/i],
@@ -642,63 +626,6 @@ describe('Identity OpenAPI description (e2e)', () => {
         );
       },
     );
-
-    it('gives no transitional error response an example', () => {
-      for (const [method, path, status] of triples) {
-        const media = responseOf(method, path, status)?.content?.[
-          'application/json'
-        ];
-
-        expect(media).toBeDefined();
-        expect(media).not.toHaveProperty('example');
-        expect(media).not.toHaveProperty('examples');
-      }
-    });
-
-    it('describes the framework-generated error body without making it the stable envelope', () => {
-      const schema = schemaOf('TransitionalIdentityErrorDto');
-
-      expect(schema.type).toBe('object');
-      expect([...(schema.required ?? [])].sort()).toEqual([
-        'message',
-        'statusCode',
-      ]);
-      expect(Object.keys(schema.properties ?? {}).sort()).toEqual([
-        'error',
-        'message',
-        'statusCode',
-      ]);
-      expect(schema.properties?.statusCode?.type).toBe('integer');
-      expect(schema.properties?.error?.type).toBe('string');
-      expect(schema.properties?.message?.oneOf).toEqual([
-        { type: 'string' },
-        { type: 'array', items: { type: 'string' } },
-      ]);
-    });
-
-    it('says in the schema that the body is transitional, descriptive and not the stable envelope', () => {
-      const description = schemaOf('TransitionalIdentityErrorDto').description;
-
-      expect(description).toEqual(
-        expect.stringMatching(/framework-generated/i),
-      );
-      expect(description).toEqual(expect.stringMatching(/transitional/i));
-      expect(description).toEqual(
-        expect.stringMatching(/not the stable application error envelope/i),
-      );
-      expect(description).toEqual(
-        expect.stringMatching(/must not branch on message/i),
-      );
-    });
-
-    // A guard rather than RED evidence: it already holds.
-    it('presents no transitional error response with the stable application error envelope', () => {
-      for (const [method, path, status] of triples) {
-        expect(JSON.stringify(responseOf(method, path, status))).not.toContain(
-          'ApplicationError',
-        );
-      }
-    });
   });
 
   describe('transitional behavior', () => {

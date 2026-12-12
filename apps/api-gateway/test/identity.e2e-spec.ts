@@ -900,38 +900,49 @@ describe('Identity (e2e)', () => {
     });
   });
 
-  // Today's behavior that the stable error envelope changes. Each test pins
-  // the current outcome so that the change is visible when it happens.
-  describe('characterization: current error behavior', () => {
-    describe.each(providerNames)('%s OAuth callback', (provider) => {
-      it('returns 500 for an unparseable profile, logged by the framework at error', async () => {
+  // The libraries reject these provider answers with a plain Error, which
+  // nothing classifies.
+  describe('unexpected failures', () => {
+    const expectInternalError = (response: Response): void => {
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: 'An unexpected error occurred.',
+        },
+      });
+      expect(response.headers['www-authenticate']).toBeUndefined();
+    };
+
+    it.each(providerNames)(
+      'answers a %s callback whose profile cannot be parsed with INTERNAL_ERROR, logged once at error',
+      async (provider) => {
         controlledProviders[provider].script(
           tokenGranted(provider),
           unparseableProfile(provider),
         );
 
-        await callbackWithCode(provider).expect(500);
+        expectInternalError(await callbackWithCode(provider));
 
-        expect(logger.error).toHaveBeenCalledTimes(1);
-        expect(logger.error.mock.calls[0].at(-1)).toBe('ExceptionsHandler');
+        expect(logger.error.mock.calls).toEqual([
+          [
+            `INTERNAL_ERROR in ${provider}Callback: Error`,
+            undefined,
+            'IdentityExceptionFilter',
+          ],
+        ]);
+      },
+    );
+
+    it('answers a GitHub callback whose email list is empty with INTERNAL_ERROR', async () => {
+      controlledProviders.github.script(tokenGranted('github'), githubProfile, {
+        method: 'GET',
+        url: providerEndpoints.github.emails,
+        status: 200,
+        body: '[]',
       });
-    });
 
-    describe('GitHub OAuth callback', () => {
-      it('returns 500 for an empty email list', async () => {
-        controlledProviders.github.script(
-          tokenGranted('github'),
-          githubProfile,
-          {
-            method: 'GET',
-            url: providerEndpoints.github.emails,
-            status: 200,
-            body: '[]',
-          },
-        );
-
-        await callbackWithCode('github').expect(500);
-      });
+      expectInternalError(await callbackWithCode('github'));
     });
   });
 });

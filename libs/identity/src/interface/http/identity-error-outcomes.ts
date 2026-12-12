@@ -48,6 +48,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.UNAUTHORIZED,
     message: 'Provider authentication failed.',
   },
+  INTERNAL_ERROR: {
+    status: HttpStatus.INTERNAL_SERVER_ERROR,
+    message: 'An unexpected error occurred.',
+  },
 } as const;
 
 export type IdentityErrorCode = keyof typeof identityErrorOutcomes;
