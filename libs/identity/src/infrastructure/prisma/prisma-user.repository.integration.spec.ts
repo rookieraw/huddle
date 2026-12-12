@@ -8,6 +8,7 @@ import { Prisma, PrismaClient } from './generated/client';
 import { User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { UserDirectoryApi } from '../../application/apis/user-directory-api';
+import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import { PrismaUserRepository } from './prisma-user.repository';
 
 describe('PrismaUserRepository (integration)', () => {
@@ -90,9 +91,7 @@ describe('PrismaUserRepository (integration)', () => {
     );
   });
 
-  // Characterization: today a second user with an email that is already
-  // stored fails in save with the database's unique violation, untranslated.
-  it('fails to save a second user with an email that is already stored', async () => {
+  it('rejects a second user with an email that is already stored as already registered', async () => {
     const { user: first } = await User.register(
       'ada@example.com',
       'correct-horse-battery',
@@ -105,7 +104,29 @@ describe('PrismaUserRepository (integration)', () => {
     );
     await repository.save(first);
 
-    const saving = repository.save(second);
+    await expect(repository.save(second)).rejects.toBeInstanceOf(
+      EmailAlreadyRegisteredError,
+    );
+  });
+
+  it('leaves a unique violation on another user column untranslated', async () => {
+    const userWithToken = (id: string, email: string) =>
+      User.reconstitute({
+        id,
+        email,
+        passwordHash: null,
+        emailVerified: false,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        oauthProviders: [],
+        verificationToken: 'shared-verification-token',
+        verificationTokenExpiresAt: new Date('2026-01-02T00:00:00.000Z'),
+        displayName: 'Ada Lovelace',
+      });
+    await repository.save(userWithToken('user-ada', 'ada@example.com'));
+
+    const saving = repository.save(
+      userWithToken('user-grace', 'grace@example.com'),
+    );
 
     await expect(saving).rejects.toBeInstanceOf(
       Prisma.PrismaClientKnownRequestError,

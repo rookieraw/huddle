@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from './generated/client';
 import { User, LinkedOAuthProvider } from '../../domain/user.entity';
+import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import type {
   UserProfileProjection,
   UserRepository,
@@ -88,27 +89,33 @@ export class PrismaUserRepository implements UserRepository {
   async save(user: User): Promise<void> {
     const passwordHash = user.getPasswordHash();
 
-    await this.prisma.user.upsert({
-      where: { id: user.id },
-      create: {
-        id: user.id,
-        email: user.getEmail(),
-        passwordHash: passwordHash ? passwordHash.value : null,
-        emailVerified: user.isEmailVerified(),
-        createdAt: user.getCreatedAt(),
-        verificationToken: user.getVerificationToken(),
-        verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
-        displayName: user.getDisplayName(),
-      },
-      update: {
-        email: user.getEmail(),
-        passwordHash: passwordHash ? passwordHash.value : null,
-        emailVerified: user.isEmailVerified(),
-        verificationToken: user.getVerificationToken(),
-        verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
-        displayName: user.getDisplayName(),
-      },
-    });
+    try {
+      await this.prisma.user.upsert({
+        where: { id: user.id },
+        create: {
+          id: user.id,
+          email: user.getEmail(),
+          passwordHash: passwordHash ? passwordHash.value : null,
+          emailVerified: user.isEmailVerified(),
+          createdAt: user.getCreatedAt(),
+          verificationToken: user.getVerificationToken(),
+          verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
+          displayName: user.getDisplayName(),
+        },
+        update: {
+          email: user.getEmail(),
+          passwordHash: passwordHash ? passwordHash.value : null,
+          emailVerified: user.isEmailVerified(),
+          verificationToken: user.getVerificationToken(),
+          verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
+          displayName: user.getDisplayName(),
+        },
+      });
+    } catch (error) {
+      throw isEmailUniqueViolation(error)
+        ? new EmailAlreadyRegisteredError()
+        : error;
+    }
 
     for (const { provider, providerId } of user.getOAuthProviders()) {
       await this.prisma.oAuthProvider.upsert({
@@ -147,4 +154,39 @@ export class PrismaUserRepository implements UserRepository {
       displayName: record.displayName,
     });
   }
+}
+
+// Recognized from the driver adapter's structured cause, never from a message.
+function isEmailUniqueViolation(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002' ||
+    error.meta?.modelName !== 'User'
+  ) {
+    return false;
+  }
+
+  const cause = driverErrorCauseOf(error);
+  if (
+    cause?.kind !== 'UniqueConstraintViolation' ||
+    !isRecord(cause.constraint)
+  ) {
+    return false;
+  }
+
+  const { fields } = cause.constraint;
+  return Array.isArray(fields) && fields.length === 1 && fields[0] === 'email';
+}
+
+function driverErrorCauseOf(
+  error: Prisma.PrismaClientKnownRequestError,
+): Record<string, unknown> | undefined {
+  const driverError = error.meta?.driverAdapterError;
+  return isRecord(driverError) && isRecord(driverError.cause)
+    ? driverError.cause
+    : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
