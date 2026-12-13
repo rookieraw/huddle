@@ -48,6 +48,10 @@ export const identityErrorOutcomes = {
     status: HttpStatus.UNAUTHORIZED,
     message: 'Provider authentication failed.',
   },
+  DEPENDENCY_UNAVAILABLE: {
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    message: 'A required service is temporarily unavailable.',
+  },
   INTERNAL_ERROR: {
     status: HttpStatus.INTERNAL_SERVER_ERROR,
     message: 'An unexpected error occurred.',

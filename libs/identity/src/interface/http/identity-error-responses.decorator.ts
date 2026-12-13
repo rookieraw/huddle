@@ -10,6 +10,8 @@ import type { IdentityOperation } from './identity-operation';
 
 export const VALIDATION_FAILURE = 'The request body failed validation.';
 
+export const DATABASE_UNAVAILABLE = 'The database is unavailable.';
+
 /**
  * Documents the error responses of an Identity operation with the stable
  * application error envelope, keyed by status, each narrowed to its codes

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthenticationRequiredError } from '../../application/errors/authentication-required.error';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
 import { ForbiddenError } from '../../application/errors/forbidden.error';
@@ -148,6 +149,9 @@ function codeOf(exception: unknown): IdentityErrorCode | undefined {
   if (exception instanceof OAuthAuthenticationFailedError) {
     return 'OAUTH_AUTHENTICATION_FAILED';
   }
+  if (exception instanceof DependencyUnavailableError) {
+    return 'DEPENDENCY_UNAVAILABLE';
+  }
   return undefined;
 }
 
@@ -179,6 +183,7 @@ const logLevels: Record<IdentityErrorCode, LogLevel | undefined> = {
   AUTHENTICATION_REQUIRED: 'log',
   FORBIDDEN: 'log',
   OAUTH_AUTHENTICATION_FAILED: 'log',
+  DEPENDENCY_UNAVAILABLE: 'error',
   INTERNAL_ERROR: 'error',
 };
 

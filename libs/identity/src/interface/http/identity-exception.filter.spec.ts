@@ -4,6 +4,7 @@ import {
   type ArgumentsHost,
 } from '@nestjs/common';
 import { AuthenticationRequiredError } from '../../application/errors/authentication-required.error';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
 import { EmailNotVerifiedError } from '../../application/errors/email-not-verified.error';
 import { ForbiddenError } from '../../application/errors/forbidden.error';
@@ -230,6 +231,55 @@ describe('IdentityExceptionFilter', () => {
       expect(loggedInfo).not.toHaveBeenCalled();
       expect(loggedWarning).not.toHaveBeenCalled();
       expect(loggedError).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('an unavailable dependency', () => {
+    let loggedError: jest.SpyInstance;
+
+    beforeEach(() => {
+      loggedError = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      loggedError.mockRestore();
+    });
+
+    it('answers DEPENDENCY_UNAVAILABLE with 503 and no challenge', () => {
+      const response = recordedResponse();
+
+      new IdentityExceptionFilter('register').catch(
+        new DependencyUnavailableError(),
+        hostFor(response),
+      );
+
+      expect(response.statusCode).toBe(503);
+      expect(response.body).toEqual({
+        error: {
+          code: 'DEPENDENCY_UNAVAILABLE',
+          message: 'A required service is temporarily unavailable.',
+        },
+      });
+      expect(response.headers).toEqual({});
+    });
+
+    it('logs it at error with the code, the operation, and the type names along its cause chain', () => {
+      class DatabaseError extends Error {}
+
+      new IdentityExceptionFilter('refresh').catch(
+        new DependencyUnavailableError({
+          cause: new DatabaseError("Can't reach database server."),
+        }),
+        hostFor(recordedResponse()),
+      );
+
+      expect(loggedError.mock.calls).toEqual([
+        [
+          'DEPENDENCY_UNAVAILABLE in refresh: DependencyUnavailableError <- DatabaseError',
+        ],
+      ]);
     });
   });
 

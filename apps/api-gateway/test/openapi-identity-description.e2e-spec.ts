@@ -324,11 +324,11 @@ describe('Identity OpenAPI description (e2e)', () => {
 
   describe('error responses', () => {
     const errorStatuses: Array<[string, string, number[]]> = [
-      ['post', '/auth/register', [400, 409, 500]],
-      ['get', '/auth/verify', [400, 500]],
-      ['post', '/auth/login', [400, 401, 403, 500]],
-      ['post', '/auth/refresh', [400, 401, 500]],
-      ['post', '/auth/logout', [400, 401, 403, 500]],
+      ['post', '/auth/register', [400, 409, 500, 503]],
+      ['get', '/auth/verify', [400, 500, 503]],
+      ['post', '/auth/login', [400, 401, 403, 500, 503]],
+      ['post', '/auth/refresh', [400, 401, 500, 503]],
+      ['post', '/auth/logout', [400, 401, 403, 500, 503]],
       ['get', '/auth/oauth/google', [401, 500]],
       ['get', '/auth/oauth/google/callback', [401, 500]],
       ['get', '/auth/oauth/github', [401, 500]],
@@ -464,6 +464,17 @@ describe('Identity OpenAPI description (e2e)', () => {
         500,
         { INTERNAL_ERROR: 'An unexpected error occurred.' },
       ]),
+      ...errorStatuses
+        .filter(([, , statuses]) => statuses.includes(503))
+        .map(([method, path]): EnvelopeResponse => [
+          method,
+          path,
+          503,
+          {
+            DEPENDENCY_UNAVAILABLE:
+              'A required service is temporarily unavailable.',
+          },
+        ]),
     ];
 
     const responseOf = (method: string, path: string, status: number) =>
@@ -618,6 +629,11 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['get', '/auth/oauth/google', 500, /unexpected/i],
       ['get', '/auth/oauth/github', 500, /unexpected/i],
       ['get', '/users/me', 401, /expired/i],
+      ['post', '/auth/register', 503, /database is unavailable/i],
+      ['get', '/auth/verify', 503, /database is unavailable/i],
+      ['post', '/auth/login', 503, /database is unavailable/i],
+      ['post', '/auth/refresh', 503, /database is unavailable/i],
+      ['post', '/auth/logout', 503, /database is unavailable/i],
     ])(
       'states the contract situation of %s %s for status %i',
       (method, path, status, situation) => {

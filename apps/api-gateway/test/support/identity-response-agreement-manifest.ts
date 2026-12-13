@@ -36,14 +36,20 @@ export const healthyAgreementResponses = [
 
 /**
  * openapi-identity-response-agreement-failing-database.e2e-spec.ts: an
- * application whose database cannot be reached. Sends no OAuth request.
+ * application whose database cannot be reached, and one whose database has
+ * no Identity tables. Sends no OAuth request.
  */
 export const failingDatabaseAgreementResponses = [
   'post /auth/register 500',
+  'post /auth/register 503',
   'get /auth/verify 500',
+  'get /auth/verify 503',
   'post /auth/login 500',
+  'post /auth/login 503',
   'post /auth/refresh 500',
+  'post /auth/refresh 503',
   'post /auth/logout 500',
+  'post /auth/logout 503',
 ];
 
 /**

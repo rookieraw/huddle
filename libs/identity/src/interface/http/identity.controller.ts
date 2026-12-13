@@ -38,6 +38,7 @@ import { VerifiedUserDto } from './dto/verified-user.dto';
 import { VerifyEmailQueryDto } from './dto/verify-email-query.dto';
 import {
   ApiIdentityErrorResponses,
+  DATABASE_UNAVAILABLE,
   VALIDATION_FAILURE,
 } from './identity-error-responses.decorator';
 import { IdentityErrorHandling } from './identity-error-handling.decorator';
@@ -83,6 +84,10 @@ export class IdentityController {
       description: 'The email is already registered.',
       codes: ['EMAIL_ALREADY_REGISTERED'],
     },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @IdentityErrorHandling()
   async register(@Body() dto: RegisterUserDto) {
@@ -117,6 +122,10 @@ export class IdentityController {
       description: 'The password is correct, but the email is not verified.',
       codes: ['EMAIL_NOT_VERIFIED'],
     },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @HttpCode(HttpStatus.OK)
   @IdentityErrorHandling()
@@ -143,6 +152,10 @@ export class IdentityController {
         'The refresh token is unknown, expired, revoked or reused, or its user no longer exists.',
       codes: ['REFRESH_TOKEN_INVALID'],
     },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @HttpCode(HttpStatus.OK)
   @IdentityErrorHandling()
@@ -168,6 +181,10 @@ export class IdentityController {
         'The refresh token belongs to another user, and it is not revoked.',
       codes: ['FORBIDDEN'],
     },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @UseGuards(JwtAuthGuard)
   @HttpCode(204)
@@ -188,6 +205,10 @@ export class IdentityController {
       description:
         'The verification token is absent, empty or repeated, or it is unknown, expired or already used.',
       codes: ['VALIDATION_FAILED', 'VERIFICATION_TOKEN_INVALID'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
     },
   })
   @ApiQuery({
