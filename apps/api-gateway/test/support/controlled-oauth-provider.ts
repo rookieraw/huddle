@@ -204,6 +204,39 @@ export function jsonAnswer(
   return { method, url, status, body: JSON.stringify(value) };
 }
 
+/**
+ * The provider answers of a successful sign-in, up to Identity's account
+ * lookup: a granted token, then the given account with an email the provider
+ * has verified.
+ */
+export function signInAnswers(
+  provider: ProviderName,
+  account: { id: string; email: string },
+): ScriptedAnswer[] {
+  if (provider === 'google') {
+    return [
+      tokenGranted('google'),
+      jsonAnswer('GET', providerEndpoints.google.profile, 200, {
+        sub: account.id,
+        name: 'Ada Lovelace',
+        email: account.email,
+        email_verified: true,
+      }),
+    ];
+  }
+
+  return [
+    tokenGranted('github'),
+    jsonAnswer('GET', providerEndpoints.github.profile, 200, {
+      id: account.id,
+      login: 'adalovelace',
+    }),
+    jsonAnswer('GET', providerEndpoints.github.emails, 200, [
+      { email: account.email, primary: true, verified: true },
+    ]),
+  ];
+}
+
 type PendingAnswer = { answer: ScriptedAnswer; used: boolean };
 
 type RequestOptions = {

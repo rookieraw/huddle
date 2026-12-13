@@ -6,6 +6,7 @@ import {
   ProviderName,
   providerEndpoints,
   providerNames,
+  signInAnswers,
   tokenGranted,
 } from './support/controlled-oauth-provider';
 import { applyPlaceholderIdentityEnvironment } from './support/placeholder-identity-environment';
@@ -41,6 +42,23 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
   let controlledProviders: Record<ProviderName, ControlledOAuthProvider>;
 
   const api = () => request(app.getHttpServer());
+  const { password, nextEmail, registerUser, verifiedUser, loggedInUser } =
+    identityUserFlows(api, 'agreement');
+
+  const callbackWithCode = (provider: ProviderName) =>
+    api()
+      .get(`/auth/oauth/${provider}/callback`)
+      .query({ code: 'provider-code' });
+
+  // A new provider account with a new email, so each sign-in creates a user.
+  const newUserSignInCallback = (provider: ProviderName) => {
+    const email = nextEmail();
+    controlledProviders[provider].script(
+      ...signInAnswers(provider, { id: email, email }),
+    );
+
+    return callbackWithCode(provider);
+  };
 
   // A provider profile that is not JSON: the strategy cannot parse it, an
   // unexpected failure.
@@ -52,12 +70,8 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
       body: 'not a profile',
     });
 
-    return api()
-      .get(`/auth/oauth/${provider}/callback`)
-      .query({ code: 'provider-code' });
+    return callbackWithCode(provider);
   };
-  const { password, nextEmail, registerUser, verifiedUser, loggedInUser } =
-    identityUserFlows(api, 'agreement');
 
   const scenarios: Scenario[] = [
     {
@@ -138,6 +152,20 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
       template: '/auth/oauth/github',
       status: 302,
       perform: () => api().get('/auth/oauth/github'),
+    },
+    {
+      name: 'Google callback signs in a new user',
+      method: 'get',
+      template: '/auth/oauth/google/callback',
+      status: 200,
+      perform: () => newUserSignInCallback('google'),
+    },
+    {
+      name: 'GitHub callback signs in a new user',
+      method: 'get',
+      template: '/auth/oauth/github/callback',
+      status: 200,
+      perform: () => newUserSignInCallback('github'),
     },
     {
       name: 'current user succeeds',

@@ -2,12 +2,9 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import {
   ControlledOAuthProvider,
-  jsonAnswer,
   ProviderName,
-  providerEndpoints,
   providerNames,
-  ScriptedAnswer,
-  tokenGranted,
+  signInAnswers,
 } from './support/controlled-oauth-provider';
 import { applyPlaceholderIdentityEnvironment } from './support/placeholder-identity-environment';
 import { createIdentityApp } from './support/identity-test-application';
@@ -25,29 +22,6 @@ import { oauthUnreachableDatabaseAgreementResponses } from './support/identity-r
 // the database unavailable once the provider has answered.
 const unreachableDatabaseUrl = 'postgresql://nobody:nobody@127.0.0.1:1/none';
 
-// The provider answers of a successful sign-in, up to the account lookup.
-const providerSignIn: Record<ProviderName, ScriptedAnswer[]> = {
-  google: [
-    tokenGranted('google'),
-    jsonAnswer('GET', providerEndpoints.google.profile, 200, {
-      sub: 'google-sub-123',
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-      email_verified: true,
-    }),
-  ],
-  github: [
-    tokenGranted('github'),
-    jsonAnswer('GET', providerEndpoints.github.profile, 200, {
-      id: 4242,
-      login: 'adalovelace',
-    }),
-    jsonAnswer('GET', providerEndpoints.github.emails, 200, [
-      { email: 'ada@example.com', primary: true, verified: true },
-    ]),
-  ],
-};
-
 // One application. This file sends OAuth requests, so it builds no other
 // application: Passport's global registry keeps the strategies of the last
 // application built. It needs no database: the documentation and the
@@ -59,7 +33,12 @@ describe('Identity OpenAPI response agreement, OAuth with an unreachable databas
   let controlledProviders: Record<ProviderName, ControlledOAuthProvider>;
 
   const signIn = (provider: ProviderName) => {
-    controlledProviders[provider].script(...providerSignIn[provider]);
+    controlledProviders[provider].script(
+      ...signInAnswers(provider, {
+        id: 'provider-account-1',
+        email: 'ada@example.com',
+      }),
+    );
 
     return request(app.getHttpServer())
       .get(`/auth/oauth/${provider}/callback`)

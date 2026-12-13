@@ -10,6 +10,7 @@ import {
   providerEndpoints,
   providerNames,
   ScriptedAnswer,
+  signInAnswers,
   tokenGranted,
 } from './support/controlled-oauth-provider';
 import {
@@ -536,6 +537,38 @@ describe('Identity (e2e)', () => {
         },
       });
     });
+  });
+
+  describe('OAuth sign-in', () => {
+    it.each(providerNames)(
+      'signs in a new user through the %s callback with a token pair for that user',
+      async (provider) => {
+        const email = nextEmail();
+        controlledProviders[provider].script(
+          ...signInAnswers(provider, { id: nextProviderAccountId(), email }),
+        );
+
+        const response = await callbackWithCode(provider).expect(200);
+        const body = response.body as LoginResponseBody;
+
+        expect(Object.keys(body).sort()).toEqual([
+          'accessToken',
+          'refreshToken',
+        ]);
+        expect(body.accessToken).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+        expect(body.refreshToken.length).toBeGreaterThan(0);
+
+        const currentUser = await api()
+          .get('/users/me')
+          .set('Authorization', `Bearer ${body.accessToken}`)
+          .expect(200);
+        expect((currentUser.body as CurrentUserResponseBody).email).toBe(email);
+        await api()
+          .post('/auth/refresh')
+          .send({ refreshToken: body.refreshToken })
+          .expect(200);
+      },
+    );
   });
 
   describe('OAuth callback rejection', () => {

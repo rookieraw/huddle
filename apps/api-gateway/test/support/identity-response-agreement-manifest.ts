@@ -24,10 +24,12 @@ export const healthyAgreementResponses = [
   'post /auth/logout 403',
   'get /auth/oauth/google 302',
   'get /auth/oauth/google 401',
+  'get /auth/oauth/google/callback 200',
   'get /auth/oauth/google/callback 401',
   'get /auth/oauth/google/callback 500',
   'get /auth/oauth/github 302',
   'get /auth/oauth/github 401',
+  'get /auth/oauth/github/callback 200',
   'get /auth/oauth/github/callback 401',
   'get /auth/oauth/github/callback 500',
   'get /users/me 200',
@@ -67,10 +69,6 @@ export const oauthUnreachableDatabaseAgreementResponses = [
  * covered by reference identity instead.
  */
 export const notArrangeableResponses: Record<string, string> = {
-  'get /auth/oauth/google/callback 200':
-    'Needs a provider login; uses the AuthTokensDto that the login and refresh scenarios prove.',
-  'get /auth/oauth/github/callback 200':
-    'Needs a provider login; uses the AuthTokensDto that the login and refresh scenarios prove.',
   'get /auth/oauth/google 500':
     'Touches no database, and the provider is not called before the redirect, so no failure can be arranged without access to Identity internals; uses the error schema that the other 500 scenarios prove.',
   'get /auth/oauth/github 500':
