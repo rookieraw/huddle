@@ -199,7 +199,7 @@ Failure at a future gate must be recorded when discovered. It must not be report
 
 Do not currently assume the existence of:
 
-- the stable handling of requests rejected before routing, and the `WWW-Authenticate` and `Accept-Encoding` error response headers;
+- the stable handling of requests rejected before routing, with their `Accept-Encoding` error response header, and Chat's `401` `WWW-Authenticate` header;
 - frontend Contacts delivery;
 - Direct or Group Chat;
 - MongoDB Message persistence;

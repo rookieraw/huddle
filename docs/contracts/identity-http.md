@@ -83,13 +83,16 @@ actions above are their meaning on Identity routes. The other codes are
 Identity's.
 
 `DEPENDENCY_UNAVAILABLE` means that Identity's database is unavailable: it
-refuses the connection, has no connection left for Identity, or ends the
-connection by shutting down, terminating it, or reporting a connection
-failure. It is recognized by the type or code the database driver reports,
-never by a message. Every other database failure, such as a missing table, a
-missing database, or rejected database credentials, is `INTERNAL_ERROR`, and
-some outages are too; see [Known Limits](#known-limits). An unavailable
-database is reported as `503` in every Context (owner decision 2026-11-18).
+refuses the connection, does not answer a connection attempt, has no
+connection left for Identity, closes the connection, or ends it by shutting
+down, terminating it, or reporting a connection failure. It is recognized by
+the type or code the database driver reports, never by a message. Every other
+database failure, such as a missing table, a missing database, or rejected
+database credentials, is `INTERNAL_ERROR`, and so is an outage that the
+driver reports without one of those types or codes (owner decision
+2026-11-19). How long a request can wait first is described under
+[Known Limits](#known-limits). An unavailable database is reported as `503`
+in every Context (owner decision 2026-11-18).
 Identity uses the shared code rather than a narrower one, because a consumer
 always knows which operation failed (owner decision 2026-11-19). Only
 operations that use the database return it: the OAuth start routes and Get
@@ -176,14 +179,12 @@ provider configuration.
 
 ### Known Limits
 
-These failures arrive without a type or code that identifies them, so they
-get `500 INTERNAL_ERROR` instead of the outcome the tables define:
-
-- **Outages without a type or code** (owner decision 2026-11-19): a
-  connection attempt that times out; no pooled connection becoming available
-  in time; and a connection closed without a message from the database,
-  including a database stopped behind a proxy that accepts and then closes
-  connections. They are not reported as `503 DEPENDENCY_UNAVAILABLE`.
+- **Waiting on the database** (owner decision 2026-12-14): Identity's
+  database connection pool sets no connection or pool timeouts. A connection
+  attempt that gets no answer is reported as `503 DEPENDENCY_UNAVAILABLE`
+  only when the operating system abandons it (21 seconds in the Windows
+  verification run). While all 10 pooled connections are busy, a request
+  waits for one without a limit.
 - **Races under non-English database messages** (owner decision
   2026-11-20): a concurrent registration, or a concurrent first OAuth
   sign-in, that loses the race for the same new email is recognized only when
