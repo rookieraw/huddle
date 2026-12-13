@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { GithubStrategy } from './github.strategy';
 import { GithubOAuthProfile } from './github-profile.mapper';
@@ -99,6 +100,20 @@ describe('GithubStrategy', () => {
     await expect(
       strategy.validate('token', 'refresh', buildProfile()),
     ).rejects.toBe(refusal);
+  });
+
+  it('passes an unavailable dependency from the use case through unchanged', async () => {
+    const outage = new DependencyUnavailableError();
+    const execute = jest.fn().mockRejectedValue(outage);
+    const oauthLoginUseCase = { execute } as unknown as OAuthLoginUseCase;
+    const strategy = new GithubStrategy(
+      buildConfigService(),
+      oauthLoginUseCase,
+    );
+
+    await expect(
+      strategy.validate('token', 'refresh', buildProfile()),
+    ).rejects.toBe(outage);
   });
 
   it('wraps any other failure as an unexpected error, keeping it as the cause', async () => {

@@ -27,6 +27,7 @@ import {
   failingDatabaseAgreementResponses,
   healthyAgreementResponses,
   notArrangeableResponses,
+  oauthUnreachableDatabaseAgreementResponses,
 } from './support/identity-response-agreement-manifest';
 
 // One healthy application. This file sends OAuth requests, so it builds no
@@ -397,6 +398,7 @@ describe('Identity OpenAPI response agreement (e2e)', () => {
     const arranged = [
       ...healthyAgreementResponses,
       ...failingDatabaseAgreementResponses,
+      ...oauthUnreachableDatabaseAgreementResponses,
     ];
     const notArrangeable = Object.keys(notArrangeableResponses);
 

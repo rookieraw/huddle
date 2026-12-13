@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import type { Profile } from 'passport-google-oauth20';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { GoogleStrategy } from './google.strategy';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
@@ -101,6 +102,20 @@ describe('GoogleStrategy', () => {
     await expect(
       strategy.validate('token', 'refresh', buildProfile()),
     ).rejects.toBe(refusal);
+  });
+
+  it('passes an unavailable dependency from the use case through unchanged', async () => {
+    const outage = new DependencyUnavailableError();
+    const execute = jest.fn().mockRejectedValue(outage);
+    const oauthLoginUseCase = { execute } as unknown as OAuthLoginUseCase;
+    const strategy = new GoogleStrategy(
+      buildConfigService(),
+      oauthLoginUseCase,
+    );
+
+    await expect(
+      strategy.validate('token', 'refresh', buildProfile()),
+    ).rejects.toBe(outage);
   });
 
   it('wraps any other failure as an unexpected error, keeping it as the cause', async () => {

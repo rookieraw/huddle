@@ -270,6 +270,10 @@ export class IdentityController {
         'The provider authentication failed, or the provider email cannot be safely linked.',
       codes: ['OAUTH_AUTHENTICATION_FAILED'],
     },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @UseGuards(GoogleCallbackGuard)
   @IdentityErrorHandling()
@@ -321,6 +325,10 @@ export class IdentityController {
       description:
         'The provider authentication failed, or the provider email cannot be safely linked.',
       codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
     },
   })
   @UseGuards(GithubCallbackGuard)

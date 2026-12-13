@@ -1,4 +1,5 @@
 import type { ExecutionContext } from '@nestjs/common';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
 import {
@@ -68,6 +69,12 @@ describe.each([
     const refusal = new OAuthAuthenticationFailedError();
 
     expect(thrownBy(() => guard.handleRequest(refusal, false))).toBe(refusal);
+  });
+
+  it('rethrows an unavailable dependency unchanged, not as a provider-side failure', () => {
+    const outage = new DependencyUnavailableError();
+
+    expect(thrownBy(() => guard.handleRequest(outage, false))).toBe(outage);
   });
 
   it('reports an error type of a provider library as a provider-side failure', () => {

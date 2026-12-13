@@ -53,6 +53,16 @@ export const failingDatabaseAgreementResponses = [
 ];
 
 /**
+ * openapi-identity-response-agreement-oauth-unreachable-database.e2e-spec.ts:
+ * one application whose database cannot be reached, signing in through the
+ * controlled provider.
+ */
+export const oauthUnreachableDatabaseAgreementResponses = [
+  'get /auth/oauth/google/callback 503',
+  'get /auth/oauth/github/callback 503',
+];
+
+/**
  * Documented responses no file arranges, each with the reason. They are
  * covered by reference identity instead.
  */

@@ -330,9 +330,9 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['post', '/auth/refresh', [400, 401, 500, 503]],
       ['post', '/auth/logout', [400, 401, 403, 500, 503]],
       ['get', '/auth/oauth/google', [401, 500]],
-      ['get', '/auth/oauth/google/callback', [401, 500]],
+      ['get', '/auth/oauth/google/callback', [401, 500, 503]],
       ['get', '/auth/oauth/github', [401, 500]],
-      ['get', '/auth/oauth/github/callback', [401, 500]],
+      ['get', '/auth/oauth/github/callback', [401, 500, 503]],
       ['get', '/users/me', [401, 500]],
     ];
 
@@ -634,6 +634,8 @@ describe('Identity OpenAPI description (e2e)', () => {
       ['post', '/auth/login', 503, /database is unavailable/i],
       ['post', '/auth/refresh', 503, /database is unavailable/i],
       ['post', '/auth/logout', 503, /database is unavailable/i],
+      ['get', '/auth/oauth/google/callback', 503, /database is unavailable/i],
+      ['get', '/auth/oauth/github/callback', 503, /database is unavailable/i],
     ])(
       'states the contract situation of %s %s for status %i',
       (method, path, status, situation) => {

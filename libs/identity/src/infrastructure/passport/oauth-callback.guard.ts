@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
 import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
 import type { OAuthProviderName } from '../../domain/user.entity';
@@ -70,14 +71,16 @@ function classifiedSignInError(error: unknown): unknown {
 /**
  * Any Error type except Identity's own errors, a plain Error, and the
  * built-in errors: the provider libraries report a failed call to the
- * provider with their own types. A plain Error is unexpected: the libraries
- * raise one for a profile they cannot parse, and the strategies wrap any
- * other failure of their own in one.
+ * provider with their own types. Identity's own errors are an OAuth
+ * authentication failure and an unavailable dependency. A plain Error is
+ * unexpected: the libraries raise one for a profile they cannot parse, and
+ * the strategies wrap any other failure of their own in one.
  */
 function isProviderLibraryError(error: unknown): boolean {
   return (
     error instanceof Error &&
     !(error instanceof OAuthAuthenticationFailedError) &&
+    !(error instanceof DependencyUnavailableError) &&
     !unexpectedErrorPrototypes.has(Object.getPrototypeOf(error) as object)
   );
 }
