@@ -113,6 +113,45 @@ describe('PrismaUserRepository (integration)', () => {
     );
   });
 
+  it('rejects the losing save of two overlapping registrations for one email as already registered', async () => {
+    const { user: winner } = await User.register(
+      'ada@example.com',
+      'correct-horse-battery',
+      DisplayName.create('Ada Lovelace'),
+    );
+    const { user: loser } = await User.register(
+      'ada@example.com',
+      'another-password',
+      DisplayName.create('Ada Byron'),
+    );
+
+    const { losingSave } = await prisma.$transaction(
+      async (tx) => {
+        // The winner's row stays uncommitted until the losing save waits on it.
+        await tx.user.create({
+          data: {
+            id: winner.id,
+            email: winner.getEmail(),
+            displayName: winner.getDisplayName(),
+          },
+        });
+        const losingSave = repository
+          .save(loser)
+          .catch((error: unknown) => error);
+
+        await waitForBackendWaitingOnLock();
+
+        return { losingSave };
+      },
+      { timeout: 20000 },
+    );
+
+    expect(await losingSave).toBeInstanceOf(EmailAlreadyRegisteredError);
+    expect((await repository.findByEmail('ada@example.com'))?.id).toBe(
+      winner.id,
+    );
+  });
+
   it('leaves a unique violation on another user column untranslated', async () => {
     const userWithToken = (id: string, email: string) =>
       User.reconstitute({
@@ -343,7 +382,8 @@ describe('PrismaUserRepository (integration)', () => {
             .findByEmail('ada@example.com')
             .catch((error: unknown) => error);
 
-          await terminateBackendWaitingOnLock();
+          const waiting = await waitForBackendWaitingOnLock();
+          await prisma.$queryRaw`SELECT pg_terminate_backend(${waiting}::int)`;
 
           expect(await lookup).toBeInstanceOf(DependencyUnavailableError);
         },
@@ -385,18 +425,19 @@ describe('PrismaUserRepository (integration)', () => {
       url.password = password;
       return url.toString();
     }
-
-    async function terminateBackendWaitingOnLock(): Promise<void> {
-      for (let attempt = 0; attempt < 50; attempt += 1) {
-        const terminated = await prisma.$queryRaw<unknown[]>`
-          SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid()`;
-        if (terminated.length > 0) {
-          return;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      throw new Error('No query waited on the lock.');
-    }
   });
+
+  // Returns the process id of the first other backend that waits on a lock.
+  async function waitForBackendWaitingOnLock(): Promise<number> {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const waiting = await prisma.$queryRaw<{ pid: number }[]>`
+        SELECT pid FROM pg_stat_activity
+        WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid()`;
+      if (waiting.length > 0) {
+        return waiting[0].pid;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error('No query waited on a lock.');
+  }
 });
