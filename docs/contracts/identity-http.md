@@ -1,7 +1,7 @@
 # Identity HTTP Contract
 
-Status: Implemented with documented transitional behavior; stable error envelope Accepted, not implemented  
-Last verified against source: 2026-11-19
+Status: Implemented with documented transitional behavior  
+Last verified against source: 2026-12-14
 
 ## Purpose
 
@@ -45,11 +45,9 @@ Their behavior has been checked against the controllers, DTOs, controller tests,
 
 ## Error Responses
 
-State: Accepted, not implemented. Today every Identity error uses the
-framework-generated body described under
-[Transitional Identity Error Envelope](http.md#transitional-identity-error-envelope).
-The statuses in each operation's error table are implemented, except where a
-note under the table records a known defect or a decided change.
+State: Implemented. Every Identity error, on every route below, uses the
+envelope, codes, messages, and statuses this section and each operation's
+error table define.
 
 ### Envelope and Messages
 
@@ -84,13 +82,18 @@ classifies is `500 INTERNAL_ERROR`, never a guessed client error.
 actions above are their meaning on Identity routes. The other codes are
 Identity's.
 
-`DEPENDENCY_UNAVAILABLE` means that Identity's database cannot be reached,
-the connection is lost, or no connection becomes available in time. It is
-recognized by the error's type or code, never by its message. Every other
-database failure is `INTERNAL_ERROR`. Identity uses the shared code rather
-than a narrower one, because a consumer always knows which operation failed
-(owner decision 2026-11-19). Only operations that use the database return
-it: the OAuth start routes and Get Current User do not.
+`DEPENDENCY_UNAVAILABLE` means that Identity's database is unavailable: it
+refuses the connection, has no connection left for Identity, or ends the
+connection by shutting down, terminating it, or reporting a connection
+failure. It is recognized by the type or code the database driver reports,
+never by a message. Every other database failure, such as a missing table, a
+missing database, or rejected database credentials, is `INTERNAL_ERROR`, and
+some outages are too; see [Known Limits](#known-limits). An unavailable
+database is reported as `503` in every Context (owner decision 2026-11-18).
+Identity uses the shared code rather than a narrower one, because a consumer
+always knows which operation failed (owner decision 2026-11-19). Only
+operations that use the database return it: the OAuth start routes and Get
+Current User do not.
 
 How a user obtains a new verification token is decided with the browser
 authentication flow.
@@ -148,35 +151,46 @@ On every Identity route:
 Every `401` carries `WWW-Authenticate`, as
 [Error Response Headers](http.md#error-response-headers) defines.
 
-### Known Defects and Decided Changes
+### Error Logging
 
-These rows differ from today's implemented behavior. Each operation's table
-shows the decided outcome; the note under it gives today's behavior.
+Identity applies the shared
+[error logging rule](http.md#information-minimization) on every Identity
+route. Each logged outcome produces one entry that holds only the code, the
+operation, and the class names of the error and of the errors along its cause
+chain, for example `INTERNAL_ERROR in googleCallback: Error <- TypeError`. An
+entry never holds request values, tokens, or message text. The cause chain is
+included because OAuth sign-in wraps an unexpected failure in a generic
+error, so the outer class alone cannot tell a database failure from a
+programming error (owner decision 2026-12-12).
 
-| Behavior                                                                                                          | Today                        | Decided                                                                       | Kind           |
-| ----------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------- | -------------- |
-| Verify Email without `token`                                                                                      | 500                          | 400 `VALIDATION_FAILED`, detail `token`                                       | Known defect   |
-| OAuth callback with a provider `error` other than `access_denied`                                                 | 500                          | 401 `OAUTH_AUTHENTICATION_FAILED`                                             | Known defect   |
-| OAuth callback with no provider result                                                                            | 302 to the provider          | 401 `OAUTH_AUTHENTICATION_FAILED`                                             | Known defect   |
-| `displayName` that passes request validation but exceeds 50 code points (for example with a variation selector)   | 409 with Domain text         | 400 `VALIDATION_FAILED`, detail `displayName`                                 | Known defect   |
-| OAuth provider profile without an email                                                                           | 500                          | 401 `OAUTH_AUTHENTICATION_FAILED`                                             | Known defect   |
-| OAuth provider rejects the `code`, or another provider call fails                                                 | 500                          | 401 `OAUTH_AUTHENTICATION_FAILED`                                             | Known defect   |
-| Concurrent registration, or concurrent first OAuth sign-in, with the same new email                               | 500                          | 409 `EMAIL_ALREADY_REGISTERED`, or 401 `OAUTH_AUTHENTICATION_FAILED` on OAuth | Known defect   |
-| OAuth start route that receives a provider result                                                                 | 401, 500, or a code exchange | 401 `OAUTH_AUTHENTICATION_FAILED`                                             | Known defect   |
-| Credential Login with the correct password and an unverified email                                                | 401                          | 403 `EMAIL_NOT_VERIFIED`                                                      | Decided change |
-| Logout with a refresh token that belongs to another user                                                          | 401                          | 403 `FORBIDDEN`                                                               | Decided change |
-| Register, Verify Email, Credential Login, Refresh, Logout, or an OAuth callback while the database is unavailable | 500                          | 503 `DEPENDENCY_UNAVAILABLE`                                                  | Decided change |
+| Outcome                                                                                                                                                      | Level                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `AUTHENTICATION_REQUIRED`, `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`, `REFRESH_TOKEN_INVALID`, `FORBIDDEN`, and `OAUTH_AUTHENTICATION_FAILED` as a refusal | Info (owner decision 2026-11-18) |
+| `OAUTH_AUTHENTICATION_FAILED` as a provider-side failure: a failed call to the provider, or a callback provider `error` other than `access_denied`           | Warn (owner decision 2026-12-09) |
+| `DEPENDENCY_UNAVAILABLE`, `INTERNAL_ERROR`                                                                                                                   | Error                            |
+| `VALIDATION_FAILED`, `EMAIL_ALREADY_REGISTERED`, `VERIFICATION_TOKEN_INVALID`                                                                                | Not logged                       |
 
-The fix for both races, concurrent registration and concurrent first OAuth
-sign-in, depends on the database reporting which unique field was violated.
-If it does not, both races stay `500 INTERNAL_ERROR`, and this contract
-records that as a known limit when the change is implemented.
+A provider-side failure shares its code with a refusal, so a consumer cannot
+tell them apart, but the log does: such a failure may come from Huddle's own
+provider configuration.
 
-An unavailable database is reported as `503` in every Context (owner
-decision 2026-11-18). Identity's change depends in the same way on the
-database reporting an outage by an error type or code. An outage that is not
-reported that way stays `500 INTERNAL_ERROR`, and this contract records that
-as a known limit when the change is implemented.
+### Known Limits
+
+These failures arrive without a type or code that identifies them, so they
+get `500 INTERNAL_ERROR` instead of the outcome the tables define:
+
+- **Outages without a type or code** (owner decision 2026-11-19): a
+  connection attempt that times out; no pooled connection becoming available
+  in time; and a connection closed without a message from the database,
+  including a database stopped behind a proxy that accepts and then closes
+  connections. They are not reported as `503 DEPENDENCY_UNAVAILABLE`.
+- **Races under non-English database messages** (owner decision
+  2026-11-20): a concurrent registration, or a concurrent first OAuth
+  sign-in, that loses the race for the same new email is recognized only when
+  the database names the violated field, which Identity's database driver
+  reads from English server messages only. With another server message
+  language, the losing request gets `500` instead of
+  `409 EMAIL_ALREADY_REGISTERED` or `401 OAUTH_AUTHENTICATION_FAILED`.
 
 ## Register with Email and Password
 
@@ -206,10 +220,8 @@ Validation:
 | `password`    | String with a minimum length of 8                   |
 | `displayName` | String, trimmed non-blank, 1–50 Unicode code points |
 
-Request validation must count `displayName` in Unicode code points, exactly
-as this table states. Today it does not count a character followed by a
-variation selector, which is the known defect noted under this operation's
-errors.
+Request validation counts `displayName` in Unicode code points, exactly as
+this table states, including a character followed by a variation selector.
 
 Current success:
 
@@ -237,15 +249,8 @@ Errors (codes and messages in [Error Responses](#error-responses)):
 | The database is unavailable                                                                             |    503 | `DEPENDENCY_UNAVAILABLE`   | Retry later. The account may already exist, so a retry can return `EMAIL_ALREADY_REGISTERED`. |
 | Unexpected failure                                                                                      |    500 | `INTERNAL_ERROR`           | The account may already exist, so a retry can return `EMAIL_ALREADY_REGISTERED`.              |
 
-Known defects today: a `displayName` that passes request validation but
-exceeds 50 code points returns `409` with Domain text, and the lost
-concurrent registration returns `500`. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
-
-Decided change: an unavailable database returns `500` today. It becomes
-`503 DEPENDENCY_UNAVAILABLE`, so that every Context reports an unavailable
-database as `503`. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
+A lost concurrent registration is `409` only within the
+[Known Limits](#known-limits).
 
 ### Transitional Security Note
 
@@ -294,15 +299,6 @@ Errors (codes and messages in [Error Responses](#error-responses)):
 | Token unknown, expired, or already used |    400 | `VERIFICATION_TOKEN_INVALID` | Do not retry the same token; offer sign-in, or a new verification token.                                                                     |
 | The database is unavailable             |    503 | `DEPENDENCY_UNAVAILABLE`     | Retry the same link later. The first attempt may have verified the email, so a retry can return `VERIFICATION_TOKEN_INVALID`; offer sign-in. |
 | Unexpected failure                      |    500 | `INTERNAL_ERROR`             | The first attempt may have verified the email, so a retry can return `VERIFICATION_TOKEN_INVALID`; offer sign-in.                            |
-
-Known defect today: a request without `token` returns `500`. An empty or
-repeated `token` already returns `400`, with the transitional body. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
-
-Decided change: an unavailable database returns `500` today. It becomes
-`503 DEPENDENCY_UNAVAILABLE`, so that every Context reports an unavailable
-database as `503`. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
 
 The token is single-purpose and time-bounded according to Identity behavior.
 
@@ -359,13 +355,9 @@ Errors (codes and messages in [Error Responses](#error-responses)):
 | The database is unavailable                                  |    503 | `DEPENDENCY_UNAVAILABLE` | Retry sign-in later.                                                  |
 | Unexpected failure                                           |    500 | `INTERNAL_ERROR`         | Do not assume whether sign-in completed; retry sign-in.               |
 
-Decided changes: the unverified-email outcome returns `401` today. It becomes
-`403`, because the credentials are valid and the sign-in is refused (RFC 9110
-§15.5.4), which also keeps it apart from a client's `401` handling. An
-unavailable database returns `500` today. It becomes
-`503 DEPENDENCY_UNAVAILABLE`, so that every Context reports an unavailable
-database as `503`. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
+The unverified-email outcome is `403`, not `401`, because the credentials
+are valid and the sign-in is refused (RFC 9110 §15.5.4), which also keeps it
+apart from a client's `401` handling.
 
 Authentication errors must not reveal unnecessary account-existence details;
 see [Account Non-Disclosure](#account-non-disclosure).
@@ -417,11 +409,6 @@ Errors (codes and messages in [Error Responses](#error-responses)):
 | Unknown, expired, revoked, or reused token (including an empty string), or its user no longer exists |    401 | `REFRESH_TOKEN_INVALID`  | Discard the stored token pair and sign in again.                                                                                                                                                                     |
 | The database is unavailable                                                                          |    503 | `DEPENDENCY_UNAVAILABLE` | Retry later. If the first attempt already rotated the token, a retry with the same token counts as reuse, which revokes the user's refresh tokens and returns `REFRESH_TOKEN_INVALID`; the user then signs in again. |
 | Unexpected failure                                                                                   |    500 | `INTERNAL_ERROR`         | If the first attempt already rotated the token, a retry with the same token counts as reuse, which revokes the user's refresh tokens and returns `REFRESH_TOKEN_INVALID`; the user then signs in again.              |
-
-Decided change: an unavailable database returns `500` today. It becomes
-`503 DEPENDENCY_UNAVAILABLE`, so that every Context reports an unavailable
-database as `503`. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
 
 A missing `refreshToken` fails request validation and returns `400`, as the
 implementation does.
@@ -490,12 +477,8 @@ token, so the refresh counted as reuse, which revokes the user's refresh
 tokens. The token may also have expired or been rotated by another client, or
 its user may no longer exist.
 
-Decided changes: a refresh token that belongs to another user returns `401`
-today. It becomes `403`, because the caller is authenticated and the action is
-refused. An unavailable database returns `500` today. It becomes
-`503 DEPENDENCY_UNAVAILABLE`, so that every Context reports an unavailable
-database as `503`. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
+A refresh token that belongs to another user is `403`, not `401`, because
+the caller is authenticated and the action is refused.
 
 Logout does not accept a body-supplied actor identifier.
 
@@ -524,12 +507,8 @@ Errors (codes and messages in [Error Responses](#error-responses)):
 | Unexpected failure                                                                     |    500 | `INTERNAL_ERROR`              | Offer to start provider sign-in again. |
 
 Only a request without a provider result redirects. A start route never
-completes or fails a provider sign-in on its own.
-
-Known defect today: a start route processes a provider result like a
-callback. `error=access_denied` returns `401`, any other `error` returns
-`500`, and a `code` is exchanged with the provider. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
+completes or fails a provider sign-in on its own, so it never calls the
+provider with a provider result.
 
 The requested provider scopes currently include:
 
@@ -572,18 +551,8 @@ Errors (codes and messages in [Error Responses](#error-responses)):
 | The database is unavailable                                                                                                                                                                                                                                                                                                               |    503 | `DEPENDENCY_UNAVAILABLE`      | Do not assume whether an account was created or linked; offer to start provider sign-in again later. |
 | Unexpected failure, including a malformed provider profile response                                                                                                                                                                                                                                                                       |    500 | `INTERNAL_ERROR`              | Do not assume whether an account was created or linked; offer to start provider sign-in again.       |
 
-The callback never starts a new provider flow.
-
-Known defects today: a provider `error` other than `access_denied`, a
-rejected `code` or other provider-call failure, a profile without email, and
-a lost first sign-in race return `500`; a request with no provider result
-redirects to the provider. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
-
-Decided change: an unavailable database returns `500` today. It becomes
-`503 DEPENDENCY_UNAVAILABLE`, so that every Context reports an unavailable
-database as `503`. See
-[Known Defects and Decided Changes](#known-defects-and-decided-changes).
+The callback never starts a new provider flow. A lost first sign-in race is
+`401` only within the [Known Limits](#known-limits).
 
 Current account-linking behavior requires the provider email and existing Huddle email to satisfy Identity's verification rules.
 
@@ -606,7 +575,7 @@ Expected behavior:
 
 The GitHub Passport guard redirects the browser to GitHub's authorization flow.
 
-Errors and known defects: as for [Google OAuth Start](#google-oauth-start).
+Errors: as for [Google OAuth Start](#google-oauth-start).
 
 The requested provider scope currently includes:
 
@@ -638,9 +607,8 @@ Current response:
 }
 ```
 
-Errors, known defects, and decided changes: as for
-[Google OAuth Callback](#google-oauth-callback). For GitHub, an empty email
-list is an unexpected failure (`500`).
+Errors: as for [Google OAuth Callback](#google-oauth-callback). For GitHub,
+an empty email list is an unexpected failure (`500`).
 
 The callback currently returns JSON tokens and follows the same Identity account-linking rules as Google OAuth.
 
