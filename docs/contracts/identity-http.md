@@ -84,14 +84,14 @@ Identity's.
 
 `DEPENDENCY_UNAVAILABLE` means that Identity's database is unavailable: it
 refuses the connection, does not answer a connection attempt, has no
-connection left for Identity, closes the connection, or ends it by shutting
+connection left for Identity, resets the connection, or ends it by shutting
 down, terminating it, or reporting a connection failure. It is recognized by
 the type or code the database driver reports, never by a message. Every other
 database failure, such as a missing table, a missing database, or rejected
 database credentials, is `INTERNAL_ERROR`, and so is an outage that the
 driver reports without one of those types or codes (owner decision
-2026-11-19). How long a request can wait first is described under
-[Known Limits](#known-limits). An unavailable database is reported as `503`
+2026-11-19). [Known Limits](#known-limits) names those outages and how long a
+request can wait first. An unavailable database is reported as `503`
 in every Context (owner decision 2026-11-18).
 Identity uses the shared code rather than a narrower one, because a consumer
 always knows which operation failed (owner decision 2026-11-19). Only
@@ -179,6 +179,12 @@ provider configuration.
 
 ### Known Limits
 
+- **A connection closed without an error** (owner decision 2026-11-19): when
+  the database side closes a connection cleanly without an error code, the
+  driver reports no type or code, so the request gets `500 INTERNAL_ERROR`
+  instead of `503 DEPENDENCY_UNAVAILABLE`. This includes a database stopped
+  behind a proxy that accepts and then closes connections. A connection that
+  is reset gets `503`.
 - **Waiting on the database** (owner decision 2026-12-14): Identity's
   database connection pool sets no connection or pool timeouts. A connection
   attempt that gets no answer is reported as `503 DEPENDENCY_UNAVAILABLE`
