@@ -1,8 +1,8 @@
 # HTTP Contracts
 
 Status: Shared conventions accepted; Identity endpoints and first Chat subset implemented
-Last reviewed: 2026-11-19
-Last verified against source: 2026-11-18
+Last reviewed: 2026-12-14
+Last verified against source: 2026-12-14
 
 ## Purpose
 
@@ -87,7 +87,7 @@ described in
 
 | Context or capability | State                                                                                                                                                                                  | Contract document                                                                           |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Identity              | Implemented with transitional behavior; stable application error envelope Accepted, not implemented                                                                                    | [`identity-http.md`](identity-http.md)                                                      |
+| Identity              | Implemented with transitional behavior                                                                                                                                                 | [`identity-http.md`](identity-http.md)                                                      |
 | Chat                  | Contact-request creation, acceptance, rejection, incoming listing, outgoing listing, accepted Contact listing, and Contact removal Implemented; remaining Phase 2 capabilities Planned | [`chat-http.md`](chat-http.md) (index) and [`chat-contacts-http.md`](chat-contacts-http.md) |
 | Calling               | Planned for Phase 3                                                                                                                                                                    | Create only if a required HTTP capability is identified                                     |
 | Billing               | Planned for Phase 4                                                                                                                                                                    | Create when the exact Billing HTTP contract is defined                                      |
@@ -151,14 +151,6 @@ implementing endpoint never appear.
 Identity endpoints are described as their contract states them, and each
 transitional behavior is marked as transitional:
 
-- Identity error responses use a separate schema for the framework-generated
-  body described under
-  [Transitional Identity Error Envelope](#transitional-identity-error-envelope).
-  That schema is descriptive, not normative: `message` may be a string or an
-  array of strings, `error` may be absent, and `statusCode` carries the HTTP
-  status. It is never presented as the stable application error envelope.
-  It is retired when Identity adopts the stable envelope, as described in
-  that section.
 - The registration response field `verificationToken` and the hardcoded Free
   tier of the current-user response are marked transitional.
 - The OAuth start and callback routes are described as browser redirects and
@@ -181,8 +173,7 @@ The owning contract files remain authoritative for semantics.
 The stable application error envelope is described by one schema component,
 which every Context that uses the envelope references. No Context defines a
 parallel envelope schema. The API Gateway hosts the component because it
-assembles the description. Chat references it today; Identity's reference is
-Accepted, not implemented.
+assembles the description. Chat and Identity reference it.
 
 ### Committed Description
 
@@ -241,15 +232,14 @@ addition:
 
 - only described operations appear;
 - each documented error response lists only the outcomes the owning contract
-  lists for that operation; Chat operations use the stable application error
-  envelope and codes, and Identity operations use the transitional schema
-  described under [Described Operations](#described-operations);
+  lists for that operation, with the stable application error envelope and
+  codes;
 - outcomes of [Requests Rejected Before Routing](#requests-rejected-before-routing)
   are the one exception: they apply to every operation, so they are not
   documented per operation;
 - every documented `401` lists the `WWW-Authenticate` response header
-  ([Error Response Headers](#error-response-headers); Accepted, not
-  implemented);
+  ([Error Response Headers](#error-response-headers); implemented for
+  Identity; Accepted, not implemented, for Chat);
 - examples use placeholder values only;
 - no `servers` entry carries a host or port;
 - schema component names are HTTP transport names, not Domain, Application,
@@ -277,8 +267,7 @@ explicit enable value, read from the process environment or the root `.env`
 (the local environment template enables it for Local), and commits the
 generated copy as `docs/api/openapi.json`, regenerated with
 `pnpm --filter api-gateway openapi:generate`. Identity errors are described
-with the transitional schema in
-[Described Operations](#described-operations), and the registration
+with the stable application error envelope, and the registration
 `verificationToken` and the hardcoded Free tier are marked transitional.
 Exposure in a deployed environment remains with
 [Phase 2.5](../delivery/phases/02.5-deployment-foundation.md#openapi-documentation-foundation).
@@ -385,12 +374,10 @@ Unsupported body fields are removed by the current configuration rather than rej
 
 A future decision to reject unknown fields must update the global configuration, this contract, and affected tests together.
 
-Validation failure reporting (Accepted, not implemented): the global
-validation pipe reports which declared top-level fields failed, as structured
-data, and contributes no public text. Each Context's error handling selects
-the fixed detail message for each field from its owning contract. Today the
-pipe's failure carries only the validation library's message strings, which
-are never public text. Chat's validation responses do not change.
+Validation failure reporting: the global validation pipe reports which
+declared top-level fields failed, as structured data, and contributes no
+public text. Each Context's error handling selects the fixed detail message
+for each field from its owning contract.
 
 The pipe runs inside the route, after authentication. A body that cannot be
 parsed never reaches it; see
@@ -408,64 +395,10 @@ The response must not include a JSON body.
 
 ## Error Contract
 
-### Transitional Identity Error Envelope
-
-Identity currently uses NestJS framework exceptions.
-
-The current response commonly has a framework-generated form equivalent to:
-
-```json
-{
-  "message": "Invalid email or password",
-  "error": "Unauthorized",
-  "statusCode": 401
-}
-```
-
-Validation errors may return `message` as an array.
-
-The exact framework-generated body is not the stable application error
-envelope defined below.
-
-The existing Identity endpoints remain transitional and have not implemented
-the stable envelope. Identity's adoption of the stable envelope is Accepted,
-not implemented: its codes, fixed messages, validation details, and route
-outcomes are defined in
-[`identity-http.md`](identity-http.md#error-responses). The implementation is
-a separately authorized change with Identity transport evidence. Until it is
-verified, unchanged Identity responses must not be described as migrated.
-
-The implementing change retires the transitional form in the same change, per
-[Keeping the Description Current](#keeping-the-description-current):
-
-- Identity error responses in the generated description reference the one
-  stable envelope component (see [Schema Source](#schema-source)); the
-  transitional schema and its string-or-array `message` are removed.
-- Each Identity error response lists its stable codes, with one example per
-  code and one validation example per field, using the same fixed messages as
-  the responses.
-- Response descriptions match `identity-http.md`, and the documented
-  responses change where it records a decided change or a known defect: the
-  verification `400` gains `VALIDATION_FAILED`; the OAuth callbacks document
-  `401`, `500`, and `503` and no redirect; the OAuth start routes keep their
-  redirect and gain `401` and `500`; login and logout each gain a `403`; and
-  registration, verification, login, refresh, and logout each gain a `503`.
-- Every documented `401` lists the `WWW-Authenticate` header
-  ([Error Response Headers](#error-response-headers)).
-- Each newly documented response is exercised by a response-agreement test,
-  or named as not arrangeable with a reason.
-- This section and the transitional-schema statements under
-  [Described Operations](#described-operations),
-  [Information Minimization in Generated Documentation](#information-minimization-in-generated-documentation),
-  and [Current State](#current-state) are removed. The transitional markers
-  for `verificationToken` and the hardcoded Free tier stay.
-
 ### Stable Application Error Envelope
 
 New Context-specific HTTP contracts use this envelope for application errors.
-Chat implements it; Identity's adoption is Accepted, not implemented (see
-[Transitional Identity Error Envelope](#transitional-identity-error-envelope)).
-Its shape is:
+Chat and Identity implement it. Its shape is:
 
 ```json
 {
@@ -533,16 +466,16 @@ comes from an exception, a validation library, an authentication library, the
 database, or the body parser, and client input is never echoed.
 
 `VALIDATION_FAILED`, `AUTHENTICATION_REQUIRED`, and `INTERNAL_ERROR` are
-implemented by Chat with these messages. The messages for `FORBIDDEN` and
-`RESOURCE_NOT_FOUND`, and the codes `PAYLOAD_TOO_LARGE` and
+implemented by Chat and Identity with these messages. `FORBIDDEN` and
+`DEPENDENCY_UNAVAILABLE` are implemented by Identity with these messages;
+Identity uses `DEPENDENCY_UNAVAILABLE` for an unavailable database
+([`identity-http.md`](identity-http.md#envelope-and-messages)). The message
+for `RESOURCE_NOT_FOUND`, and the codes `PAYLOAD_TOO_LARGE` and
 `UNSUPPORTED_MEDIA_TYPE`, are Accepted, not implemented. The last two are
 returned only for
-[Requests Rejected Before Routing](#requests-rejected-before-routing).
-`DEPENDENCY_UNAVAILABLE` and its message are first used by Identity for an
-unavailable database
-([`identity-http.md`](identity-http.md#envelope-and-messages)) and are
-Accepted, not implemented. Chat reports its dependency outages with the
-narrower `503` codes its contracts define.
+[Requests Rejected Before Routing](#requests-rejected-before-routing). Chat
+reports its dependency outages with the narrower `503` codes its contracts
+define.
 
 An owning Context contract may define a narrower stable code only when its
 consumer must distinguish that outcome. The narrower code retains this
@@ -555,8 +488,10 @@ contract establishes a safe consumer requirement.
 
 ### Error Response Headers
 
-State: Accepted, not implemented, for every Context. Today no `401` or `415`
-response carries these headers.
+State: Implemented for Identity; Accepted, not implemented, for Chat and for
+[Requests Rejected Before Routing](#requests-rejected-before-routing). Every
+Identity `401` carries `WWW-Authenticate`; no Chat `401` and no `415`
+response carries these headers yet.
 
 - Every `401` response carries `WWW-Authenticate: Bearer realm="huddle"`.
   RFC 9110 §15.5.2 requires a challenge on every `401`, and RFC 6750 §3
@@ -682,14 +617,15 @@ Examples that remain internal include:
 Context-specific authorization determines whether a hidden resource is
 represented as `403` or `404`.
 
-Error logging (Accepted, not implemented): unexpected failures, dependency
-outages, provider-call failures, and authentication and access-control
-failures are logged with their error type or outcome code and their location, without
-request values, tokens, or library message text. Other client errors are not
-logged. The rule applies to every Context. The accepted changes implement it
-for Identity routes and for
-[Requests Rejected Before Routing](#requests-rejected-before-routing). Chat
-routes log nothing yet, so the rule is not met there until a later change.
+Error logging: unexpected failures, dependency outages, provider-call
+failures, and authentication and access-control failures are logged with
+their error type or outcome code and their location, without request values,
+tokens, or library message text. Other client errors are not logged. The rule
+applies to every Context. Identity routes implement it, with the levels and
+entry format in [Error Logging](identity-http.md#error-logging). The accepted
+change for [Requests Rejected Before Routing](#requests-rejected-before-routing)
+implements it there. Chat routes log nothing yet, so the rule is not met there
+until a later change.
 
 ## Standards Conformance
 
@@ -720,13 +656,13 @@ the result of a conformance assessment. Its format, placement, and lifecycle
 are defined in
 [Brownfield Migration Principles](../engineering/brownfield-migration.md#deviation-records).
 
-| Behavior                                                                                                                                                                                                                                                                                                                                                    | Standard and clause                                                    | Current behavior                                                                                                             | Reason                                                                                                                                                               | Decision date | Plan                                                                                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A request whose method the path does not support                                                                                                                                                                                                                                                                                                            | RFC 9110 §9.1 (SHOULD respond `405`)                                   | Returns `404`, as an unknown method and path; see [Requests Rejected Before Routing](#requests-rejected-before-routing)      | Routing matches method and path together, so a wrong method is an unknown route; the accepted handling of requests rejected before routing keeps that classification | 2026-11-18    | Accepted permanently                                                                                                                                                                                                                                   |
-| Responses that carry tokens or a verification token: [Register](identity-http.md#register-with-email-and-password), [Credential Login](identity-http.md#credential-login), [Refresh](identity-http.md#refresh-authentication-tokens), [Google](identity-http.md#google-oauth-callback) and [GitHub](identity-http.md#github-oauth-callback) OAuth callbacks | RFC 6749 §5.1 (MUST; adopted by analogy); ASVS 5.0 V14.3.2 (Level 2)   | Neither `Cache-Control: no-store` nor `Pragma: no-cache` is sent                                                             | Not part of the implemented Identity responses                                                                                                                       | 2026-11-18    | A separate Identity change adds both headers                                                                                                                                                                                                           |
-| [Verify Email](identity-http.md#verify-email)                                                                                                                                                                                                                                                                                                               | RFC 9110 §9.2.1 (MUST); ASVS 5.0 V3.5.3 (Level 1)                      | `GET /auth/verify` verifies the email and consumes the token                                                                 | The verification link is opened directly; no browser flow exists yet to confirm verification with an unsafe method                                                   | 2026-11-18    | Decided with the browser Authentication flow, which moves the state change to an unsafe method                                                                                                                                                         |
-| Every `401` response, on Identity and Chat routes                                                                                                                                                                                                                                                                                                           | RFC 9110 §15.5.2 (MUST); RFC 6750 §3 (MUST; adopted by analogy)        | No `401` carries a challenge; see [Error Response Headers](#error-response-headers)                                          | The challenge is Accepted, not implemented                                                                                                                           | 2026-11-18    | Identity: the Identity error envelope delivery. Chat: the delivery for requests rejected before routing. Both are in [HTTP Error Envelope Alignment](../delivery/phases/02-chat.md#http-error-envelope-alignment); the row stays until both are closed |
-| A `401` for a presented access token that fails authentication                                                                                                                                                                                                                                                                                              | RFC 6750 §3 (SHOULD include the `error` attribute; adopted by analogy) | No `error` attribute is sent, and the accepted challenge carries none; see [Error Response Headers](#error-response-headers) | `AUTHENTICATION_REQUIRED` deliberately does not distinguish a missing token from an invalid one                                                                      | 2026-11-18    | Accepted permanently                                                                                                                                                                                                                                   |
+| Behavior                                                                                                                                                                                                                                                                                                                                                    | Standard and clause                                                    | Current behavior                                                                                                             | Reason                                                                                                                                                               | Decision date | Plan                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A request whose method the path does not support                                                                                                                                                                                                                                                                                                            | RFC 9110 §9.1 (SHOULD respond `405`)                                   | Returns `404`, as an unknown method and path; see [Requests Rejected Before Routing](#requests-rejected-before-routing)      | Routing matches method and path together, so a wrong method is an unknown route; the accepted handling of requests rejected before routing keeps that classification | 2026-11-18    | Accepted permanently                                                                                                                               |
+| Responses that carry tokens or a verification token: [Register](identity-http.md#register-with-email-and-password), [Credential Login](identity-http.md#credential-login), [Refresh](identity-http.md#refresh-authentication-tokens), [Google](identity-http.md#google-oauth-callback) and [GitHub](identity-http.md#github-oauth-callback) OAuth callbacks | RFC 6749 §5.1 (MUST; adopted by analogy); ASVS 5.0 V14.3.2 (Level 2)   | Neither `Cache-Control: no-store` nor `Pragma: no-cache` is sent                                                             | Not part of the implemented Identity responses                                                                                                                       | 2026-11-18    | A separate Identity change adds both headers                                                                                                       |
+| [Verify Email](identity-http.md#verify-email)                                                                                                                                                                                                                                                                                                               | RFC 9110 §9.2.1 (MUST); ASVS 5.0 V3.5.3 (Level 1)                      | `GET /auth/verify` verifies the email and consumes the token                                                                 | The verification link is opened directly; no browser flow exists yet to confirm verification with an unsafe method                                                   | 2026-11-18    | Decided with the browser Authentication flow, which moves the state change to an unsafe method                                                     |
+| Every `401` response on Chat routes                                                                                                                                                                                                                                                                                                                         | RFC 9110 §15.5.2 (MUST); RFC 6750 §3 (MUST; adopted by analogy)        | No Chat `401` carries a challenge; see [Error Response Headers](#error-response-headers)                                     | The challenge is Accepted, not implemented, for Chat                                                                                                                 | 2026-11-18    | The delivery for requests rejected before routing, in [HTTP Error Envelope Alignment](../delivery/phases/02-chat.md#http-error-envelope-alignment) |
+| A `401` for a presented access token that fails authentication                                                                                                                                                                                                                                                                                              | RFC 6750 §3 (SHOULD include the `error` attribute; adopted by analogy) | No `error` attribute is sent, and the accepted challenge carries none; see [Error Response Headers](#error-response-headers) | `AUTHENTICATION_REQUIRED` deliberately does not distinguish a missing token from an invalid one                                                                      | 2026-11-18    | Accepted permanently                                                                                                                               |
 
 ## Context HTTP Capability Subsets
 
