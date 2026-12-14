@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from './generated/client';
 import { User, LinkedOAuthProvider } from '../../domain/user.entity';
+import { EmailAlreadyRegisteredError } from '../../application/errors/email-already-registered.error';
+import {
+  driverErrorCauseOf,
+  isRecord,
+  rethrowDatabaseError,
+} from './database-errors';
 import type {
   UserProfileProjection,
   UserRepository,
@@ -15,10 +21,12 @@ export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findByEmail(email: string): Promise<User | null> {
-    const record = await this.prisma.user.findUnique({
-      where: { email },
-      include: { oauthProviders: true },
-    });
+    const record = await this.prisma.user
+      .findUnique({
+        where: { email },
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -28,10 +36,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findByVerificationToken(token: string): Promise<User | null> {
-    const record = await this.prisma.user.findUnique({
-      where: { verificationToken: token },
-      include: { oauthProviders: true },
-    });
+    const record = await this.prisma.user
+      .findUnique({
+        where: { verificationToken: token },
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -41,10 +51,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findById(id: string): Promise<User | null> {
-    const record = await this.prisma.user.findUnique({
-      where: { id },
-      include: { oauthProviders: true },
-    });
+    const record = await this.prisma.user
+      .findUnique({
+        where: { id },
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -54,10 +66,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findProfilesByIds(userIds: string[]): Promise<UserProfileProjection[]> {
-    const records = await this.prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, displayName: true },
-    });
+    const records = await this.prisma.user
+      .findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, displayName: true },
+      })
+      .catch(rethrowDatabaseError);
 
     return records.map((record) => ({
       userId: record.id,
@@ -69,14 +83,16 @@ export class PrismaUserRepository implements UserRepository {
     provider: 'google' | 'github',
     providerId: string,
   ): Promise<User | null> {
-    const record = await this.prisma.user.findFirst({
-      where: {
-        oauthProviders: {
-          some: { provider, providerId },
+    const record = await this.prisma.user
+      .findFirst({
+        where: {
+          oauthProviders: {
+            some: { provider, providerId },
+          },
         },
-      },
-      include: { oauthProviders: true },
-    });
+        include: { oauthProviders: true },
+      })
+      .catch(rethrowDatabaseError);
 
     if (!record) {
       return null;
@@ -88,42 +104,51 @@ export class PrismaUserRepository implements UserRepository {
   async save(user: User): Promise<void> {
     const passwordHash = user.getPasswordHash();
 
-    await this.prisma.user.upsert({
-      where: { id: user.id },
-      create: {
-        id: user.id,
-        email: user.getEmail(),
-        passwordHash: passwordHash ? passwordHash.value : null,
-        emailVerified: user.isEmailVerified(),
-        createdAt: user.getCreatedAt(),
-        verificationToken: user.getVerificationToken(),
-        verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
-        displayName: user.getDisplayName(),
-      },
-      update: {
-        email: user.getEmail(),
-        passwordHash: passwordHash ? passwordHash.value : null,
-        emailVerified: user.isEmailVerified(),
-        verificationToken: user.getVerificationToken(),
-        verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
-        displayName: user.getDisplayName(),
-      },
-    });
-
-    for (const { provider, providerId } of user.getOAuthProviders()) {
-      await this.prisma.oAuthProvider.upsert({
-        where: {
-          provider_providerId: { provider, providerId },
-        },
+    try {
+      await this.prisma.user.upsert({
+        where: { id: user.id },
         create: {
-          provider,
-          providerId,
-          userId: user.id,
+          id: user.id,
+          email: user.getEmail(),
+          passwordHash: passwordHash ? passwordHash.value : null,
+          emailVerified: user.isEmailVerified(),
+          createdAt: user.getCreatedAt(),
+          verificationToken: user.getVerificationToken(),
+          verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
+          displayName: user.getDisplayName(),
         },
         update: {
-          userId: user.id,
+          email: user.getEmail(),
+          passwordHash: passwordHash ? passwordHash.value : null,
+          emailVerified: user.isEmailVerified(),
+          verificationToken: user.getVerificationToken(),
+          verificationTokenExpiresAt: user.getVerificationTokenExpiresAt(),
+          displayName: user.getDisplayName(),
         },
       });
+    } catch (error) {
+      if (isEmailUniqueViolation(error)) {
+        throw new EmailAlreadyRegisteredError();
+      }
+      rethrowDatabaseError(error);
+    }
+
+    for (const { provider, providerId } of user.getOAuthProviders()) {
+      await this.prisma.oAuthProvider
+        .upsert({
+          where: {
+            provider_providerId: { provider, providerId },
+          },
+          create: {
+            provider,
+            providerId,
+            userId: user.id,
+          },
+          update: {
+            userId: user.id,
+          },
+        })
+        .catch(rethrowDatabaseError);
     }
   }
 
@@ -147,4 +172,25 @@ export class PrismaUserRepository implements UserRepository {
       displayName: record.displayName,
     });
   }
+}
+
+function isEmailUniqueViolation(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002' ||
+    error.meta?.modelName !== 'User'
+  ) {
+    return false;
+  }
+
+  const cause = driverErrorCauseOf(error);
+  if (
+    cause?.kind !== 'UniqueConstraintViolation' ||
+    !isRecord(cause.constraint)
+  ) {
+    return false;
+  }
+
+  const { fields } = cause.constraint;
+  return Array.isArray(fields) && fields.length === 1 && fields[0] === 'email';
 }

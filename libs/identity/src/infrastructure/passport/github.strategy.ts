@@ -1,11 +1,12 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ConfigService } from '@nestjs/config';
 import { Strategy } from 'passport-github2';
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
 import { mapGithubProfile, GithubOAuthProfile } from './github-profile.mapper';
+import { oauthSignInFailure } from './oauth-sign-in-failure';
+import { requireAccessToken } from './require-access-token';
 
 @Injectable()
 export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
@@ -20,6 +21,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
       scope: ['user:email'],
       allRawEmails: true,
     });
+    requireAccessToken(this._oauth2);
   }
 
   async validate(
@@ -27,10 +29,10 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
     _refreshToken: string,
     profile: GithubOAuthProfile,
   ): Promise<User> {
-    const { providerId, email, emailVerified, displayName } =
-      mapGithubProfile(profile);
-
     try {
+      const { providerId, email, emailVerified, displayName } =
+        mapGithubProfile(profile);
+
       return await this.oauthLoginUseCase.execute({
         provider: 'github',
         providerId,
@@ -39,10 +41,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
         displayName,
       });
     } catch (error) {
-      if (error instanceof DomainError) {
-        throw new UnauthorizedException(error.message);
-      }
-      throw error;
+      throw oauthSignInFailure(error);
     }
   }
 }

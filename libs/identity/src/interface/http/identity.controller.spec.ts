@@ -1,9 +1,4 @@
 import type { Request } from 'express';
-import {
-  BadRequestException,
-  ConflictException,
-  UnauthorizedException,
-} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
@@ -92,11 +87,10 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to ConflictException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const registerUserUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(new DomainError('Email already registered')),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ registerUserUseCase });
 
@@ -106,7 +100,7 @@ describe('IdentityController', () => {
           password: 'correct-horse-battery',
           displayName: 'Ada Lovelace',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBe(unclassified);
     });
 
     it('rethrows a non-DomainError unchanged', async () => {
@@ -157,17 +151,16 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to UnauthorizedException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const loginUserUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(new DomainError('Invalid email or password')),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ loginUserUseCase });
 
       await expect(
         controller.login({ email: 'ada@example.com', password: 'wrong' }),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBe(unclassified);
     });
   });
 
@@ -177,7 +170,7 @@ describe('IdentityController', () => {
       const verifyEmailUseCase = { execute: jest.fn().mockResolvedValue(user) };
       const controller = buildController({ verifyEmailUseCase });
 
-      const result = await controller.verify('some-token');
+      const result = await controller.verify({ token: 'some-token' });
 
       expect(verifyEmailUseCase.execute).toHaveBeenCalledWith('some-token');
       expect(result).toEqual({
@@ -187,18 +180,15 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to BadRequestException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const verifyEmailUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(
-            new DomainError('Invalid or expired verification token'),
-          ),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ verifyEmailUseCase });
 
-      await expect(controller.verify('bad-token')).rejects.toBeInstanceOf(
-        BadRequestException,
+      await expect(controller.verify({ token: 'bad-token' })).rejects.toBe(
+        unclassified,
       );
     });
   });
@@ -222,17 +212,16 @@ describe('IdentityController', () => {
       });
     });
 
-    it('maps a DomainError to UnauthorizedException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const refreshTokenUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(new DomainError('Invalid refresh token')),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ refreshTokenUseCase });
 
       await expect(
         controller.refresh({ refreshToken: 'bad-token' }),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBe(unclassified);
     });
   });
 
@@ -250,18 +239,17 @@ describe('IdentityController', () => {
       );
     });
 
-    it('maps a DomainError to UnauthorizedException', async () => {
+    it('rethrows a DomainError unchanged, leaving it unclassified', async () => {
+      const unclassified = new DomainError('An unexpected domain rule');
       const logoutUseCase = {
-        execute: jest
-          .fn()
-          .mockRejectedValue(new DomainError('Invalid refresh token')),
+        execute: jest.fn().mockRejectedValue(unclassified),
       };
       const controller = buildController({ logoutUseCase });
       const req = buildRequest({ id: 'user-123', email: 'ada@example.com' });
 
       await expect(
         controller.logout(req, { refreshToken: 'someone-elses-token' }),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBe(unclassified);
     });
   });
 });

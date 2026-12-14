@@ -1,5 +1,6 @@
 import { DomainError } from '@huddle/shared-kernel';
 import { InMemoryUserRepository } from '../../test-support/in-memory-user.repository';
+import { EmailAlreadyRegisteredError } from '../errors/email-already-registered.error';
 import { RegisterUserUseCase } from './register-user.use-case';
 
 describe('RegisterUserUseCase', () => {
@@ -31,7 +32,7 @@ describe('RegisterUserUseCase', () => {
         'a-different-password',
         'Ada Lovelace',
       ),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(EmailAlreadyRegisteredError);
   });
 
   it('does not persist anything when rejecting a duplicate', async () => {

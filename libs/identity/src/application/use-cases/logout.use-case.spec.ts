@@ -1,6 +1,6 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { RefreshToken } from '../../domain/refresh-token.entity';
 import { InMemoryRefreshTokenRepository } from '../../test-support/in-memory-refresh-token.repository';
+import { ForbiddenError } from '../errors/forbidden.error';
 import { LogoutUseCase } from './logout.use-case';
 
 describe('LogoutUseCase', () => {
@@ -59,9 +59,9 @@ describe('LogoutUseCase', () => {
     await repository.save(refreshToken);
     const useCase = new LogoutUseCase(repository);
 
-    await expect(useCase.execute('someone-else', rawToken)).rejects.toThrow(
-      DomainError,
-    );
+    await expect(
+      useCase.execute('someone-else', rawToken),
+    ).rejects.toBeInstanceOf(ForbiddenError);
 
     const persisted = await repository.findByTokenHash(
       RefreshToken.hashToken(rawToken),

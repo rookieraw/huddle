@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  type ArgumentMetadata,
-  ValidationPipe,
-} from '@nestjs/common';
+import { type ArgumentMetadata } from '@nestjs/common';
 import { IsString } from 'class-validator';
 import {
   ApiValidationException,
@@ -12,6 +8,9 @@ import {
 class ValidationFixtureDto {
   @IsString()
   value!: string;
+
+  @IsString()
+  other!: string;
 }
 
 const bodyMetadata: ArgumentMetadata = {
@@ -19,41 +18,45 @@ const bodyMetadata: ArgumentMetadata = {
   metatype: ValidationFixtureDto,
 };
 
-async function captureFailure(pipe: ValidationPipe): Promise<unknown> {
-  return pipe.transform({ value: 42 }, bodyMetadata).then(
+async function captureFailure(input: unknown): Promise<unknown> {
+  return new ApiValidationPipe().transform(input, bodyMetadata).then(
     () => undefined,
     (error: unknown) => error,
   );
 }
 
 describe('ApiValidationPipe', () => {
-  it('preserves the default validation status and response under a stable type', async () => {
-    const defaultFailure = await captureFailure(
-      new ValidationPipe({ whitelist: true, transform: true }),
-    );
-    const apiFailure = await captureFailure(new ApiValidationPipe());
+  it('reports the failing top-level fields as structured data, without library text', async () => {
+    const failure = await captureFailure({ value: 42, other: 43 });
 
-    expect(defaultFailure).toBeInstanceOf(BadRequestException);
-    expect(apiFailure).toBeInstanceOf(ApiValidationException);
+    expect(failure).toBeInstanceOf(ApiValidationException);
 
-    if (
-      !(defaultFailure instanceof BadRequestException) ||
-      !(apiFailure instanceof ApiValidationException)
-    ) {
-      throw new Error('Expected both validation pipes to reject the input.');
+    if (!(failure instanceof ApiValidationException)) {
+      throw new Error('Expected the validation pipe to reject the input.');
     }
 
-    expect(apiFailure.getStatus()).toBe(defaultFailure.getStatus());
-    expect(apiFailure.getResponse()).toEqual(defaultFailure.getResponse());
+    expect(failure.getStatus()).toBe(400);
+    expect(failure.getResponse()).toEqual({
+      statusCode: 400,
+      fields: ['value', 'other'],
+    });
+  });
+
+  it('reports only the fields that failed', async () => {
+    const failure = await captureFailure({ value: 'accepted', other: 43 });
+
+    expect(
+      failure instanceof ApiValidationException && failure.getResponse(),
+    ).toEqual({ statusCode: 400, fields: ['other'] });
   });
 
   it('preserves whitelist and transform behavior', async () => {
     const result: unknown = await new ApiValidationPipe().transform(
-      { value: 'accepted', unsupported: 'removed' },
+      { value: 'accepted', other: 'kept', unsupported: 'removed' },
       bodyMetadata,
     );
 
     expect(result).toBeInstanceOf(ValidationFixtureDto);
-    expect(result).toEqual({ value: 'accepted' });
+    expect(result).toEqual({ value: 'accepted', other: 'kept' });
   });
 });

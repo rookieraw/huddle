@@ -1,11 +1,12 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ConfigService } from '@nestjs/config';
 import { Strategy, Profile } from 'passport-google-oauth20';
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
 import { mapGoogleProfile } from './google-profile.mapper';
+import { oauthSignInFailure } from './oauth-sign-in-failure';
+import { requireAccessToken } from './require-access-token';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
@@ -19,6 +20,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       callbackURL: configService.get<string>('GOOGLE_CALLBACK_URL')!,
       scope: ['email', 'profile'],
     });
+    requireAccessToken(this._oauth2);
   }
 
   async validate(
@@ -26,10 +28,10 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     _refreshToken: string,
     profile: Profile,
   ): Promise<User> {
-    const { providerId, email, emailVerified, displayName } =
-      mapGoogleProfile(profile);
-
     try {
+      const { providerId, email, emailVerified, displayName } =
+        mapGoogleProfile(profile);
+
       return await this.oauthLoginUseCase.execute({
         provider: 'google',
         providerId,
@@ -38,10 +40,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
         displayName,
       });
     } catch (error) {
-      if (error instanceof DomainError) {
-        throw new UnauthorizedException(error.message);
-      }
-      throw error;
+      throw oauthSignInFailure(error);
     }
   }
 }

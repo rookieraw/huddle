@@ -1,7 +1,7 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { InMemoryUserRepository } from '../../test-support/in-memory-user.repository';
+import { VerificationTokenInvalidError } from '../errors/verification-token-invalid.error';
 import { VerifyEmailUseCase } from './verify-email.use-case';
 
 describe('VerifyEmailUseCase', () => {
@@ -42,8 +42,8 @@ describe('VerifyEmailUseCase', () => {
     const repository = new InMemoryUserRepository();
     const useCase = new VerifyEmailUseCase(repository);
 
-    await expect(useCase.execute('nonexistent-token')).rejects.toThrow(
-      DomainError,
+    await expect(useCase.execute('nonexistent-token')).rejects.toBeInstanceOf(
+      VerificationTokenInvalidError,
     );
   });
 
@@ -59,10 +59,12 @@ describe('VerifyEmailUseCase', () => {
     const useCase = new VerifyEmailUseCase(repository);
     await useCase.execute(token);
 
-    await expect(useCase.execute(token)).rejects.toThrow(DomainError);
+    await expect(useCase.execute(token)).rejects.toBeInstanceOf(
+      VerificationTokenInvalidError,
+    );
   });
 
-  it('propagates the expired-token rule from User.verifyEmail', async () => {
+  it('rejects an expired token', async () => {
     const repository = new InMemoryUserRepository();
     const user = User.reconstitute({
       id: 'existing-id',
@@ -78,6 +80,29 @@ describe('VerifyEmailUseCase', () => {
     await repository.save(user);
     const useCase = new VerifyEmailUseCase(repository);
 
-    await expect(useCase.execute('expired-token')).rejects.toThrow(DomainError);
+    await expect(useCase.execute('expired-token')).rejects.toBeInstanceOf(
+      VerificationTokenInvalidError,
+    );
+  });
+
+  it('rejects a token that still belongs to an already verified user', async () => {
+    const repository = new InMemoryUserRepository();
+    const user = User.reconstitute({
+      id: 'existing-id',
+      email: 'ada@example.com',
+      passwordHash: '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$c29tZWhhc2g',
+      emailVerified: true,
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      oauthProviders: [],
+      verificationToken: 'stale-token',
+      verificationTokenExpiresAt: new Date('2999-01-01T00:00:00.000Z'),
+      displayName: 'Ada Lovelace',
+    });
+    await repository.save(user);
+    const useCase = new VerifyEmailUseCase(repository);
+
+    await expect(useCase.execute('stale-token')).rejects.toBeInstanceOf(
+      VerificationTokenInvalidError,
+    );
   });
 });

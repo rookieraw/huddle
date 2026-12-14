@@ -1,7 +1,8 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsString, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotBlank } from './is-not-blank.validator';
+import { MaxCodePoints } from './max-code-points.validator';
 
 export class RegisterUserDto {
   @ApiProperty({
@@ -29,6 +30,6 @@ export class RegisterUserDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotBlank()
-  @MaxLength(50)
+  @MaxCodePoints(50)
   displayName!: string;
 }

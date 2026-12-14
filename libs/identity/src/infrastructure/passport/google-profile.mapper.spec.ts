@@ -1,4 +1,6 @@
 import type { Profile } from 'passport-google-oauth20';
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
+import { OAuthProviderFailureError } from '../../application/errors/oauth-provider-failure.error';
 import { mapGoogleProfile } from './google-profile.mapper';
 
 function buildProfile(overrides: Partial<Profile> = {}): Profile {
@@ -43,10 +45,12 @@ describe('mapGoogleProfile', () => {
     expect(result.emailVerified).toBe(false);
   });
 
-  it('throws when the profile has no email address', () => {
-    expect(() =>
-      mapGoogleProfile(buildProfile({ emails: undefined })),
-    ).toThrow();
+  it('refuses a profile without an email address as an OAuth authentication failure', () => {
+    const map = () => mapGoogleProfile(buildProfile({ emails: undefined }));
+
+    expect(map).toThrow(OAuthAuthenticationFailedError);
+    // No failed call to the provider: it answered with a profile.
+    expect(map).not.toThrow(OAuthProviderFailureError);
   });
 
   it('extracts the provider display name when present', () => {

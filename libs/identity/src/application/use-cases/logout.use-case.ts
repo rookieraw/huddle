@@ -1,5 +1,5 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { RefreshToken } from '../../domain/refresh-token.entity';
+import { ForbiddenError } from '../errors/forbidden.error';
 import { RefreshTokenRepository } from '../ports/refresh-token.repository.port';
 
 export class LogoutUseCase {
@@ -17,7 +17,7 @@ export class LogoutUseCase {
     }
 
     if (existing.getUserId() !== userId) {
-      throw new DomainError('Invalid refresh token');
+      throw new ForbiddenError();
     }
 
     existing.revoke();

@@ -34,20 +34,72 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_email": {
+                    "summary": "VALIDATION_FAILED (email)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "email",
+                            "message": "email must be a valid email address."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "VALIDATION_FAILED_password": {
+                    "summary": "VALIDATION_FAILED (password)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "password",
+                            "message": "password must be a string of at least 8 characters."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "VALIDATION_FAILED_displayName": {
+                    "summary": "VALIDATION_FAILED (displayName)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "displayName",
+                            "message": "displayName must have 1 to 50 characters after trimming."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -59,20 +111,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            409
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "EMAIL_ALREADY_REGISTERED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "EMAIL_ALREADY_REGISTERED": {
+                    "summary": "EMAIL_ALREADY_REGISTERED",
+                    "value": {
+                      "error": {
+                        "code": "EMAIL_ALREADY_REGISTERED",
+                        "message": "Email is already registered."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -84,20 +152,77 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "DEPENDENCY_UNAVAILABLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "DEPENDENCY_UNAVAILABLE": {
+                    "summary": "DEPENDENCY_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "DEPENDENCY_UNAVAILABLE",
+                        "message": "A required service is temporarily unavailable."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -141,45 +266,150 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_email": {
+                    "summary": "VALIDATION_FAILED (email)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "email",
+                            "message": "email must be a valid email address."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "VALIDATION_FAILED_password": {
+                    "summary": "VALIDATION_FAILED (password)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "password",
+                            "message": "password must be a string."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
           },
           "401": {
-            "description": "The email or password is invalid, or the email is not verified.",
+            "description": "The email or password is invalid.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INVALID_CREDENTIALS"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INVALID_CREDENTIALS": {
+                    "summary": "INVALID_CREDENTIALS",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_CREDENTIALS",
+                        "message": "Email or password is invalid."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is correct, but the email is not verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "EMAIL_NOT_VERIFIED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "EMAIL_NOT_VERIFIED": {
+                    "summary": "EMAIL_NOT_VERIFIED",
+                    "value": {
+                      "error": {
+                        "code": "EMAIL_NOT_VERIFIED",
+                        "message": "Email address is not verified."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -191,20 +421,77 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "DEPENDENCY_UNAVAILABLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "DEPENDENCY_UNAVAILABLE": {
+                    "summary": "DEPENDENCY_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "DEPENDENCY_UNAVAILABLE",
+                        "message": "A required service is temporarily unavailable."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -248,45 +535,94 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_refreshToken": {
+                    "summary": "VALIDATION_FAILED (refreshToken)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "refreshToken",
+                            "message": "refreshToken must be a string."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
           },
           "401": {
-            "description": "The refresh token is missing, unknown, expired or revoked.",
+            "description": "The refresh token is unknown, expired, revoked or reused, or its user no longer exists.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "REFRESH_TOKEN_INVALID"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "REFRESH_TOKEN_INVALID": {
+                    "summary": "REFRESH_TOKEN_INVALID",
+                    "value": {
+                      "error": {
+                        "code": "REFRESH_TOKEN_INVALID",
+                        "message": "Refresh token is invalid or expired."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -298,20 +634,77 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "DEPENDENCY_UNAVAILABLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "DEPENDENCY_UNAVAILABLE": {
+                    "summary": "DEPENDENCY_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "DEPENDENCY_UNAVAILABLE",
+                        "message": "A required service is temporarily unavailable."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -348,45 +741,135 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_refreshToken": {
+                    "summary": "VALIDATION_FAILED (refreshToken)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "refreshToken",
+                            "message": "refreshToken must be a string."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
           },
           "401": {
-            "description": "The access token is invalid or missing, or the refresh token belongs to another user.",
+            "description": "The access token is missing or unusable.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "AUTHENTICATION_REQUIRED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "AUTHENTICATION_REQUIRED",
+                    "value": {
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "Authentication is required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The refresh token belongs to another user, and it is not revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "FORBIDDEN"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "FORBIDDEN",
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "message": "Access is not allowed."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -398,20 +881,77 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "DEPENDENCY_UNAVAILABLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "DEPENDENCY_UNAVAILABLE": {
+                    "summary": "DEPENDENCY_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "DEPENDENCY_UNAVAILABLE",
+                        "message": "A required service is temporarily unavailable."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -453,26 +993,58 @@
             }
           },
           "400": {
-            "description": "The verification token is invalid or expired.",
+            "description": "The verification token is absent, empty or repeated, or it is unknown, expired or already used.",
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            400
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "VALIDATION_FAILED",
+                                "VERIFICATION_TOKEN_INVALID"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "VALIDATION_FAILED_token": {
+                    "summary": "VALIDATION_FAILED (token)",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "Request validation failed.",
+                        "details": [
+                          {
+                            "field": "token",
+                            "message": "token must be a single non-empty value."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "VERIFICATION_TOKEN_INVALID": {
+                    "summary": "VERIFICATION_TOKEN_INVALID",
+                    "value": {
+                      "error": {
+                        "code": "VERIFICATION_TOKEN_INVALID",
+                        "message": "Verification token is invalid or expired."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -484,20 +1056,77 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "DEPENDENCY_UNAVAILABLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "DEPENDENCY_UNAVAILABLE": {
+                    "summary": "DEPENDENCY_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "DEPENDENCY_UNAVAILABLE",
+                        "message": "A required service is temporarily unavailable."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -521,6 +1150,99 @@
                 "description": "The provider authorization location for the browser.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A provider result is present: an error in the query, or a code in the query or the body. A provider result belongs to the callback, so the start route neither redirects nor processes it.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected infrastructure failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -550,25 +1272,52 @@
           },
           "401": {
             "description": "The provider authentication failed, or the provider email cannot be safely linked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -580,20 +1329,77 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "DEPENDENCY_UNAVAILABLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "DEPENDENCY_UNAVAILABLE": {
+                    "summary": "DEPENDENCY_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "DEPENDENCY_UNAVAILABLE",
+                        "message": "A required service is temporarily unavailable."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -618,6 +1424,99 @@
                 "description": "The provider authorization location for the browser.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A provider result is present: an error in the query, or a code in the query or the body. A provider result belongs to the callback, so the start route neither redirects nor processes it.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected infrastructure failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -647,25 +1546,52 @@
           },
           "401": {
             "description": "The provider authentication failed, or the provider email cannot be safely linked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "OAUTH_AUTHENTICATION_FAILED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "OAUTH_AUTHENTICATION_FAILED": {
+                    "summary": "OAUTH_AUTHENTICATION_FAILED",
+                    "value": {
+                      "error": {
+                        "code": "OAUTH_AUTHENTICATION_FAILED",
+                        "message": "Provider authentication failed."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -677,20 +1603,77 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "DEPENDENCY_UNAVAILABLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "DEPENDENCY_UNAVAILABLE": {
+                    "summary": "DEPENDENCY_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "DEPENDENCY_UNAVAILABLE",
+                        "message": "A required service is temporarily unavailable."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -720,25 +1703,52 @@
           },
           "401": {
             "description": "The access token is missing, invalid or expired.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication challenge.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer realm=\"huddle\""
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            401
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "AUTHENTICATION_REQUIRED"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "AUTHENTICATION_REQUIRED",
+                    "value": {
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "Authentication is required."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -750,20 +1760,36 @@
                 "schema": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/TransitionalIdentityErrorDto"
+                      "$ref": "#/components/schemas/ApplicationErrorEnvelopeDto"
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "statusCode": {
-                          "type": "integer",
-                          "enum": [
-                            500
-                          ]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ERROR"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
                   ]
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2459,38 +3485,6 @@
       }
     },
     "schemas": {
-      "TransitionalIdentityErrorDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "integer",
-            "description": "The HTTP status of the response."
-          },
-          "message": {
-            "description": "Human-readable text: one message, or one message per failed validation rule.",
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            ]
-          },
-          "error": {
-            "type": "string",
-            "description": "The name of the HTTP status. It can be absent."
-          }
-        },
-        "description": "Transitional, framework-generated error body of the Identity operations. It describes what the framework produces today and is not the stable application error envelope: message may be a string or an array of strings, error may be absent, and statusCode carries the HTTP status. Clients must not branch on message.",
-        "required": [
-          "statusCode",
-          "message"
-        ]
-      },
       "RegisterUserDto": {
         "type": "object",
         "properties": {
@@ -2653,62 +3647,6 @@
           "id",
           "email",
           "tier"
-        ]
-      },
-      "ApplicationErrorDetailDto": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string",
-            "description": "The request field the problem refers to.",
-            "example": "targetUserId"
-          },
-          "message": {
-            "type": "string",
-            "description": "What is wrong with that field.",
-            "example": "targetUserId must be a non-empty string."
-          }
-        },
-        "required": [
-          "field",
-          "message"
-        ]
-      },
-      "ApplicationErrorDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "Stable machine-readable error code. The values possible for each response are listed on that response.",
-            "example": "VALIDATION_FAILED"
-          },
-          "message": {
-            "type": "string",
-            "description": "Fixed human-readable text for the code.",
-            "example": "Request validation failed."
-          },
-          "details": {
-            "description": "Present only for validation failures.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ApplicationErrorDetailDto"
-            }
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ]
-      },
-      "ApplicationErrorEnvelopeDto": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "$ref": "#/components/schemas/ApplicationErrorDto"
-          }
-        },
-        "required": [
-          "error"
         ]
       },
       "IncomingContactRequestDto": {
@@ -2982,6 +3920,62 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "ApplicationErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The request field the problem refers to.",
+            "example": "targetUserId"
+          },
+          "message": {
+            "type": "string",
+            "description": "What is wrong with that field.",
+            "example": "targetUserId must be a non-empty string."
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ]
+      },
+      "ApplicationErrorDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable error code. The values possible for each response are listed on that response.",
+            "example": "VALIDATION_FAILED"
+          },
+          "message": {
+            "type": "string",
+            "description": "Fixed human-readable text for the code.",
+            "example": "Request validation failed."
+          },
+          "details": {
+            "description": "Present only for validation failures.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationErrorDetailDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ApplicationErrorEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApplicationErrorDto"
+          }
+        },
+        "required": [
+          "error"
         ]
       }
     }

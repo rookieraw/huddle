@@ -119,7 +119,7 @@ describe('RegisterUserDto', () => {
     });
 
     const displayNameError = errors.find((e) => e.property === 'displayName');
-    expect(displayNameError?.constraints).toHaveProperty('maxLength');
+    expect(displayNameError?.constraints).toHaveProperty('maxCodePoints');
   });
 
   it('accepts a display name exactly 50 characters long', async () => {
@@ -154,7 +154,7 @@ describe('RegisterUserDto', () => {
     });
 
     const displayNameError = errors.find((e) => e.property === 'displayName');
-    expect(displayNameError?.constraints).toHaveProperty('maxLength');
+    expect(displayNameError?.constraints).toHaveProperty('maxCodePoints');
   });
 
   it('rejects 51 astral-plane (surrogate-pair) code points as over the code-point length limit', async () => {
@@ -166,10 +166,21 @@ describe('RegisterUserDto', () => {
     });
 
     const displayNameError = errors.find((e) => e.property === 'displayName');
-    expect(displayNameError?.constraints).toHaveProperty('maxLength');
+    expect(displayNameError?.constraints).toHaveProperty('maxCodePoints');
   });
 
-  it('accepts exactly 50 astral-plane (surrogate-pair) code points, since class-validator counts code points not UTF-16 units', async () => {
+  it('rejects 50 characters followed by a variation selector as 51 code points', async () => {
+    const errors = await validateInput({
+      email: 'ada@example.com',
+      password: 'correct-horse-battery',
+      displayName: `${'A'.repeat(50)}\uFE0F`,
+    });
+
+    const displayNameError = errors.find((e) => e.property === 'displayName');
+    expect(displayNameError?.constraints).toHaveProperty('maxCodePoints');
+  });
+
+  it('accepts exactly 50 astral-plane (surrogate-pair) code points, since the limit counts code points not UTF-16 units', async () => {
     const astralChar = String.fromCodePoint(0x1f600);
     const errors = await validateInput({
       email: 'ada@example.com',

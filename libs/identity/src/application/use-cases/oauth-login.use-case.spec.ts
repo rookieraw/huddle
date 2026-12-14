@@ -1,5 +1,5 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
+import { OAuthAuthenticationFailedError } from '../errors/oauth-authentication-failed.error';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { InMemoryUserRepository } from '../../test-support/in-memory-user.repository';
 import { OAuthLoginUseCase } from './oauth-login.use-case';
@@ -138,7 +138,7 @@ describe('OAuthLoginUseCase', () => {
         email: 'ada@example.com',
         emailVerifiedByProvider: false,
       }),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(OAuthAuthenticationFailedError);
   });
 
   it('rejects linking when the existing account itself has never been verified, even if the provider asserts a verified email', async () => {
@@ -160,7 +160,7 @@ describe('OAuthLoginUseCase', () => {
         email: 'ada@example.com',
         emailVerifiedByProvider: true,
       }),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(OAuthAuthenticationFailedError);
   });
 
   it('does not modify the existing account when rejecting a link to an unverified account', async () => {
@@ -207,7 +207,7 @@ describe('OAuthLoginUseCase', () => {
     expect(existing.getOAuthProviderId('google')).toBeNull();
   });
 
-  it('propagates the conflict error when the matched email account has the same provider linked to a different providerId', async () => {
+  it('refuses the link when the matched email account has the same provider linked to a different providerId', async () => {
     const repository = new InMemoryUserRepository();
     const { user: existing } = User.registerViaOAuth(
       'ada@example.com',
@@ -224,7 +224,29 @@ describe('OAuthLoginUseCase', () => {
         email: 'ada@example.com',
         emailVerifiedByProvider: true,
       }),
-    ).rejects.toThrow(DomainError);
+    ).rejects.toBeInstanceOf(OAuthAuthenticationFailedError);
+  });
+
+  it('refuses the sign-in when another sign-in registers the same email first', async () => {
+    const repository = new InMemoryUserRepository();
+    const { user: firstToRegister } = User.registerViaOAuth(
+      'ada@example.com',
+      'github',
+      'github-id-456',
+    );
+    await repository.save(firstToRegister);
+    // The race: this sign-in looked the email up before the other one saved.
+    jest.spyOn(repository, 'findByEmail').mockResolvedValueOnce(null);
+    const useCase = new OAuthLoginUseCase(repository);
+
+    await expect(
+      useCase.execute({
+        provider: 'google',
+        providerId: 'google-sub-123',
+        email: 'ada@example.com',
+        emailVerifiedByProvider: true,
+      }),
+    ).rejects.toBeInstanceOf(OAuthAuthenticationFailedError);
   });
 
   describe('display name', () => {

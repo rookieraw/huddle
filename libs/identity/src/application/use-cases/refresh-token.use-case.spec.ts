@@ -1,10 +1,10 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { RefreshToken } from '../../domain/refresh-token.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
 import { InMemoryUserRepository } from '../../test-support/in-memory-user.repository';
 import { InMemoryRefreshTokenRepository } from '../../test-support/in-memory-refresh-token.repository';
 import { FakeTokenIssuer } from '../../test-support/fake-token-issuer';
+import { RefreshTokenInvalidError } from '../errors/refresh-token-invalid.error';
 import { IssueRefreshTokenUseCase } from './issue-refresh-token.use-case';
 import { IssueAuthTokensUseCase } from './issue-auth-tokens.use-case';
 import { RefreshTokenUseCase } from './refresh-token.use-case';
@@ -28,8 +28,8 @@ describe('RefreshTokenUseCase', () => {
   it('rejects a raw token that does not match any stored hash', async () => {
     const { useCase } = buildUseCase(new InMemoryRefreshTokenRepository());
 
-    await expect(useCase.execute('never-issued-token')).rejects.toThrow(
-      DomainError,
+    await expect(useCase.execute('never-issued-token')).rejects.toBeInstanceOf(
+      RefreshTokenInvalidError,
     );
   });
 
@@ -48,8 +48,7 @@ describe('RefreshTokenUseCase', () => {
     const { useCase } = buildUseCase(repository);
 
     const attempt = useCase.execute(rawToken);
-    await expect(attempt).rejects.toThrow(DomainError);
-    await expect(attempt).rejects.toThrow('Invalid refresh token');
+    await expect(attempt).rejects.toBeInstanceOf(RefreshTokenInvalidError);
   });
 
   it('revokes all of the user tokens when a revoked token is presented (reuse detection)', async () => {
@@ -65,8 +64,7 @@ describe('RefreshTokenUseCase', () => {
     const { useCase } = buildUseCase(repository);
 
     const attempt = useCase.execute(revokedRawToken);
-    await expect(attempt).rejects.toThrow(DomainError);
-    await expect(attempt).rejects.toThrow('Invalid refresh token');
+    await expect(attempt).rejects.toBeInstanceOf(RefreshTokenInvalidError);
 
     const allTokens = await repository.findAllByUserId('user-123');
     expect(allTokens.every((token) => token.isRevoked())).toBe(true);
@@ -79,8 +77,7 @@ describe('RefreshTokenUseCase', () => {
     const { useCase } = buildUseCase(repository);
 
     const attempt = useCase.execute(rawToken);
-    await expect(attempt).rejects.toThrow(DomainError);
-    await expect(attempt).rejects.toThrow('Invalid refresh token');
+    await expect(attempt).rejects.toBeInstanceOf(RefreshTokenInvalidError);
   });
 
   it('rotates a valid token: revokes the old one, persists a new one under the same user', async () => {

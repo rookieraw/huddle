@@ -8,10 +8,8 @@ import {
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../../infrastructure/passport/jwt-auth.guard';
 import { CurrentUserDto } from './dto/current-user.dto';
-import {
-  ApiIdentityErrorResponses,
-  UNEXPECTED_FAILURE,
-} from './identity-error-responses.decorator';
+import { ApiIdentityErrorResponses } from './identity-error-responses.decorator';
+import { IdentityErrorHandling } from './identity-error-handling.decorator';
 import { AuthenticatedUser } from '../../infrastructure/passport/jwt.strategy';
 
 @Controller('users')
@@ -28,10 +26,13 @@ export class UsersController {
     description: 'The authenticated user.',
   })
   @ApiIdentityErrorResponses({
-    401: 'The access token is missing, invalid or expired.',
-    500: UNEXPECTED_FAILURE,
+    401: {
+      description: 'The access token is missing, invalid or expired.',
+      codes: ['AUTHENTICATION_REQUIRED'],
+    },
   })
   @UseGuards(JwtAuthGuard)
+  @IdentityErrorHandling()
   me(@Req() req: Request) {
     const user = req.user as AuthenticatedUser;
     return {

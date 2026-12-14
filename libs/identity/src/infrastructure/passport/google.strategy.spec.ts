@@ -1,7 +1,7 @@
-import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Profile } from 'passport-google-oauth20';
-import { DomainError } from '@huddle/shared-kernel';
+import { DependencyUnavailableError } from '../../application/errors/dependency-unavailable.error';
+import { OAuthAuthenticationFailedError } from '../../application/errors/oauth-authentication-failed.error';
 import { GoogleStrategy } from './google.strategy';
 import { OAuthLoginUseCase } from '../../application/use-cases/oauth-login.use-case';
 
@@ -90,10 +90,9 @@ describe('GoogleStrategy', () => {
     );
   });
 
-  it('maps a DomainError from the use case to UnauthorizedException', async () => {
-    const execute = jest
-      .fn()
-      .mockRejectedValue(new DomainError('Invalid link'));
+  it('passes an OAuth authentication failure from the use case through unchanged', async () => {
+    const refusal = new OAuthAuthenticationFailedError();
+    const execute = jest.fn().mockRejectedValue(refusal);
     const oauthLoginUseCase = { execute } as unknown as OAuthLoginUseCase;
     const strategy = new GoogleStrategy(
       buildConfigService(),
@@ -102,6 +101,39 @@ describe('GoogleStrategy', () => {
 
     await expect(
       strategy.validate('token', 'refresh', buildProfile()),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBe(refusal);
+  });
+
+  it('passes an unavailable dependency from the use case through unchanged', async () => {
+    const outage = new DependencyUnavailableError();
+    const execute = jest.fn().mockRejectedValue(outage);
+    const oauthLoginUseCase = { execute } as unknown as OAuthLoginUseCase;
+    const strategy = new GoogleStrategy(
+      buildConfigService(),
+      oauthLoginUseCase,
+    );
+
+    await expect(
+      strategy.validate('token', 'refresh', buildProfile()),
+    ).rejects.toBe(outage);
+  });
+
+  it('wraps any other failure as an unexpected error, keeping it as the cause', async () => {
+    class DatabaseFailure extends Error {}
+    const failure = new DatabaseFailure('Connection lost.');
+    const execute = jest.fn().mockRejectedValue(failure);
+    const oauthLoginUseCase = { execute } as unknown as OAuthLoginUseCase;
+    const strategy = new GoogleStrategy(
+      buildConfigService(),
+      oauthLoginUseCase,
+    );
+
+    const thrown: unknown = await strategy
+      .validate('token', 'refresh', buildProfile())
+      .catch((error: unknown) => error);
+
+    // A plain Error is never taken for a failed call to the provider.
+    expect(Object.getPrototypeOf(thrown)).toBe(Error.prototype);
+    expect(thrown).toHaveProperty('cause', failure);
   });
 });

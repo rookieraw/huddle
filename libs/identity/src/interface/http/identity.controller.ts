@@ -1,7 +1,5 @@
 import {
-  BadRequestException,
   Body,
-  ConflictException,
   Controller,
   Get,
   HttpCode,
@@ -9,7 +7,6 @@ import {
   Post,
   Query,
   Req,
-  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -24,7 +21,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { DomainError } from '@huddle/shared-kernel';
 import { User } from '../../domain/user.entity';
 import { RegisterUserUseCase } from '../../application/use-cases/register-user.use-case';
 import { LoginUserUseCase } from '../../application/use-cases/login-user.use-case';
@@ -39,15 +35,26 @@ import { LogoutDto } from './dto/logout.dto';
 import { AuthTokensDto } from './dto/auth-tokens.dto';
 import { RegisteredUserDto } from './dto/registered-user.dto';
 import { VerifiedUserDto } from './dto/verified-user.dto';
+import { VerifyEmailQueryDto } from './dto/verify-email-query.dto';
 import {
   ApiIdentityErrorResponses,
-  UNEXPECTED_FAILURE,
+  DATABASE_UNAVAILABLE,
   VALIDATION_FAILURE,
 } from './identity-error-responses.decorator';
-import { GoogleAuthGuard } from '../../infrastructure/passport/google-auth.guard';
-import { GithubAuthGuard } from '../../infrastructure/passport/github-auth.guard';
+import { IdentityErrorHandling } from './identity-error-handling.decorator';
 import { JwtAuthGuard } from '../../infrastructure/passport/jwt-auth.guard';
+import {
+  GithubCallbackGuard,
+  GoogleCallbackGuard,
+} from '../../infrastructure/passport/oauth-callback.guard';
+import {
+  GithubAuthGuard,
+  GoogleAuthGuard,
+} from '../../infrastructure/passport/oauth-start.guard';
 import { AuthenticatedUser } from '../../infrastructure/passport/jwt.strategy';
+
+const OAUTH_START_PROVIDER_RESULT =
+  'A provider result is present: an error in the query, or a code in the query or the body. A provider result belongs to the callback, so the start route neither redirects nor processes it.';
 
 @Controller('auth')
 export class IdentityController {
@@ -72,31 +79,31 @@ export class IdentityController {
     description: 'The account is created and awaits email verification.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
-    409: 'The email is already registered.',
-    500: UNEXPECTED_FAILURE,
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
+    409: {
+      description: 'The email is already registered.',
+      codes: ['EMAIL_ALREADY_REGISTERED'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
+  @IdentityErrorHandling()
   async register(@Body() dto: RegisterUserDto) {
-    try {
-      const { user } = await this.registerUserUseCase.execute(
-        dto.email,
-        dto.password,
-        dto.displayName,
-      );
-      return {
-        id: user.id,
-        email: user.getEmail(),
-        displayName: user.getDisplayName(),
-        // TODO: remove once real email delivery exists — stands in for the
-        // verification link that would be sent to the user's inbox.
-        verificationToken: user.getVerificationToken(),
-      };
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new ConflictException(error.message);
-      }
-      throw error;
-    }
+    const { user } = await this.registerUserUseCase.execute(
+      dto.email,
+      dto.password,
+      dto.displayName,
+    );
+    return {
+      id: user.id,
+      email: user.getEmail(),
+      displayName: user.getDisplayName(),
+      // TODO: remove once real email delivery exists — stands in for the
+      // verification link that would be sent to the user's inbox.
+      verificationToken: user.getVerificationToken(),
+    };
   }
 
   @Post('login')
@@ -106,21 +113,25 @@ export class IdentityController {
     description: 'The credentials are valid, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
-    401: 'The email or password is invalid, or the email is not verified.',
-    500: UNEXPECTED_FAILURE,
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
+    401: {
+      description: 'The email or password is invalid.',
+      codes: ['INVALID_CREDENTIALS'],
+    },
+    403: {
+      description: 'The password is correct, but the email is not verified.',
+      codes: ['EMAIL_NOT_VERIFIED'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @HttpCode(HttpStatus.OK)
+  @IdentityErrorHandling()
   async login(@Body() dto: LoginUserDto) {
-    try {
-      const user = await this.loginUserUseCase.execute(dto.email, dto.password);
-      return await this.issueAuthTokensUseCase.execute(user);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new UnauthorizedException(error.message);
-      }
-      throw error;
-    }
+    const user = await this.loginUserUseCase.execute(dto.email, dto.password);
+    return await this.issueAuthTokensUseCase.execute(user);
   }
 
   @Post('refresh')
@@ -135,20 +146,21 @@ export class IdentityController {
       'The refresh token is rotated, and a new token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
-    401: 'The refresh token is missing, unknown, expired or revoked.',
-    500: UNEXPECTED_FAILURE,
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
+    401: {
+      description:
+        'The refresh token is unknown, expired, revoked or reused, or its user no longer exists.',
+      codes: ['REFRESH_TOKEN_INVALID'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @HttpCode(HttpStatus.OK)
+  @IdentityErrorHandling()
   async refresh(@Body() dto: RefreshTokenDto) {
-    try {
-      return await this.refreshTokenUseCase.execute(dto.refreshToken);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new UnauthorizedException(error.message);
-      }
-      throw error;
-    }
+    return await this.refreshTokenUseCase.execute(dto.refreshToken);
   }
 
   @Post('logout')
@@ -159,22 +171,27 @@ export class IdentityController {
       'The refresh token is revoked, or was already unknown. The response has no content.',
   })
   @ApiIdentityErrorResponses({
-    400: VALIDATION_FAILURE,
-    401: 'The access token is invalid or missing, or the refresh token belongs to another user.',
-    500: UNEXPECTED_FAILURE,
+    400: { description: VALIDATION_FAILURE, codes: ['VALIDATION_FAILED'] },
+    401: {
+      description: 'The access token is missing or unusable.',
+      codes: ['AUTHENTICATION_REQUIRED'],
+    },
+    403: {
+      description:
+        'The refresh token belongs to another user, and it is not revoked.',
+      codes: ['FORBIDDEN'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @UseGuards(JwtAuthGuard)
   @HttpCode(204)
+  @IdentityErrorHandling()
   async logout(@Req() req: Request, @Body() dto: LogoutDto): Promise<void> {
     const user = req.user as AuthenticatedUser;
-    try {
-      await this.logoutUseCase.execute(user.id, dto.refreshToken);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new UnauthorizedException(error.message);
-      }
-      throw error;
-    }
+    await this.logoutUseCase.execute(user.id, dto.refreshToken);
   }
 
   @Get('verify')
@@ -184,8 +201,15 @@ export class IdentityController {
     description: 'The email address is verified.',
   })
   @ApiIdentityErrorResponses({
-    400: 'The verification token is invalid or expired.',
-    500: UNEXPECTED_FAILURE,
+    400: {
+      description:
+        'The verification token is absent, empty or repeated, or it is unknown, expired or already used.',
+      codes: ['VALIDATION_FAILED', 'VERIFICATION_TOKEN_INVALID'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
   @ApiQuery({
     name: 'token',
@@ -195,16 +219,10 @@ export class IdentityController {
     schema: { type: 'string' },
   })
   @HttpCode(HttpStatus.OK)
-  async verify(@Query('token') token: string) {
-    try {
-      const user = await this.verifyEmailUseCase.execute(token);
-      return { id: user.id, email: user.getEmail(), verified: true };
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new BadRequestException(error.message);
-      }
-      throw error;
-    }
+  @IdentityErrorHandling()
+  async verify(@Query() query: VerifyEmailQueryDto) {
+    const user = await this.verifyEmailUseCase.execute(query.token);
+    return { id: user.id, email: user.getEmail(), verified: true };
   }
 
   @Get('oauth/google')
@@ -223,7 +241,14 @@ export class IdentityController {
       },
     },
   })
+  @ApiIdentityErrorResponses({
+    401: {
+      description: OAUTH_START_PROVIDER_RESULT,
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+  })
   @UseGuards(GoogleAuthGuard)
+  @IdentityErrorHandling()
   googleLogin() {
     // Guard redirects to Google's consent screen; this body never runs.
   }
@@ -240,10 +265,18 @@ export class IdentityController {
       'The provider authentication is verified, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    401: 'The provider authentication failed, or the provider email cannot be safely linked.',
-    500: UNEXPECTED_FAILURE,
+    401: {
+      description:
+        'The provider authentication failed, or the provider email cannot be safely linked.',
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
-  @UseGuards(GoogleAuthGuard)
+  @UseGuards(GoogleCallbackGuard)
+  @IdentityErrorHandling()
   async googleCallback(@Req() req: Request) {
     return this.issueAuthTokensUseCase.execute(req.user as User);
   }
@@ -264,7 +297,14 @@ export class IdentityController {
       },
     },
   })
+  @ApiIdentityErrorResponses({
+    401: {
+      description: OAUTH_START_PROVIDER_RESULT,
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+  })
   @UseGuards(GithubAuthGuard)
+  @IdentityErrorHandling()
   githubLogin() {
     // Guard redirects to GitHub's consent screen; this body never runs.
   }
@@ -281,10 +321,18 @@ export class IdentityController {
       'The provider authentication is verified, and a token pair is issued.',
   })
   @ApiIdentityErrorResponses({
-    401: 'The provider authentication failed, or the provider email cannot be safely linked.',
-    500: UNEXPECTED_FAILURE,
+    401: {
+      description:
+        'The provider authentication failed, or the provider email cannot be safely linked.',
+      codes: ['OAUTH_AUTHENTICATION_FAILED'],
+    },
+    503: {
+      description: DATABASE_UNAVAILABLE,
+      codes: ['DEPENDENCY_UNAVAILABLE'],
+    },
   })
-  @UseGuards(GithubAuthGuard)
+  @UseGuards(GithubCallbackGuard)
+  @IdentityErrorHandling()
   async githubCallback(@Req() req: Request) {
     return this.issueAuthTokensUseCase.execute(req.user as User);
   }

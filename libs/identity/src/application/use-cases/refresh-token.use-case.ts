@@ -1,5 +1,5 @@
-import { DomainError } from '@huddle/shared-kernel';
 import { RefreshToken } from '../../domain/refresh-token.entity';
+import { RefreshTokenInvalidError } from '../errors/refresh-token-invalid.error';
 import { RefreshTokenRepository } from '../ports/refresh-token.repository.port';
 import { UserRepository } from '../ports/user.repository.port';
 import { IssueAuthTokensUseCase } from './issue-auth-tokens.use-case';
@@ -19,11 +19,11 @@ export class RefreshTokenUseCase {
       await this.refreshTokenRepository.findByTokenHash(tokenHash);
 
     if (!existing) {
-      throw new DomainError('Invalid refresh token');
+      throw new RefreshTokenInvalidError();
     }
 
     if (existing.isExpired()) {
-      throw new DomainError('Invalid refresh token');
+      throw new RefreshTokenInvalidError();
     }
 
     if (existing.isRevoked()) {
@@ -34,7 +34,7 @@ export class RefreshTokenUseCase {
         token.revoke();
         await this.refreshTokenRepository.save(token);
       }
-      throw new DomainError('Invalid refresh token');
+      throw new RefreshTokenInvalidError();
     }
 
     existing.revoke();
@@ -42,7 +42,7 @@ export class RefreshTokenUseCase {
 
     const user = await this.userRepository.findById(existing.getUserId());
     if (!user) {
-      throw new DomainError('Invalid refresh token');
+      throw new RefreshTokenInvalidError();
     }
 
     return this.issueAuthTokensUseCase.execute(user);

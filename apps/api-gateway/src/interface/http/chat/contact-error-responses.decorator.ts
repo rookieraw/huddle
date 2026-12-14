@@ -1,10 +1,10 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
+import { ApiResponse, getSchemaPath } from '@nestjs/swagger';
+import { ApplicationErrorEnvelopeDto } from '../application-error-response.dto';
 import {
   contactErrorMessages,
   contactValidationDetailMessages,
 } from './contact-error-messages';
-import { ApplicationErrorEnvelopeDto } from './dto/application-error-response.dto';
 
 const errorStatusDescriptions: Record<number, string> = {
   400: 'The request failed validation or is not allowed.',
@@ -77,7 +77,6 @@ export function ApiContactErrorResponses(
   validationFields: readonly string[] = [],
 ) {
   return applyDecorators(
-    ApiExtraModels(ApplicationErrorEnvelopeDto),
     ...Object.entries(errors).map(([status, codes]) =>
       ApiResponse({
         status: Number(status),

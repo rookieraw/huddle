@@ -1,6 +1,8 @@
 import { DomainError } from '@huddle/shared-kernel';
 import { OAuthProviderName, User } from '../../domain/user.entity';
 import { DisplayName } from '../../domain/value-objects/display-name.vo';
+import { EmailAlreadyRegisteredError } from '../errors/email-already-registered.error';
+import { OAuthAuthenticationFailedError } from '../errors/oauth-authentication-failed.error';
 import { UserRepository } from '../ports/user.repository.port';
 
 export interface OAuthLoginInput {
@@ -33,18 +35,19 @@ export class OAuthLoginUseCase {
 
     const existingByEmail = await this.userRepository.findByEmail(email);
     if (existingByEmail) {
-      if (!emailVerifiedByProvider) {
-        throw new DomainError(
-          'Cannot link OAuth provider: email is not verified by the provider',
-        );
-      }
-      if (!existingByEmail.isEmailVerified()) {
-        throw new DomainError(
-          'Cannot link OAuth provider: existing account email is not verified',
-        );
+      if (!emailVerifiedByProvider || !existingByEmail.isEmailVerified()) {
+        throw new OAuthAuthenticationFailedError();
       }
 
-      existingByEmail.linkOAuthProvider(provider, providerId);
+      try {
+        existingByEmail.linkOAuthProvider(provider, providerId);
+      } catch (error) {
+        // The domain refuses a provider already linked to a different account.
+        if (error instanceof DomainError) {
+          throw new OAuthAuthenticationFailedError();
+        }
+        throw error;
+      }
       await this.userRepository.save(existingByEmail);
       return existingByEmail;
     }
@@ -58,7 +61,15 @@ export class OAuthLoginUseCase {
       providerId,
       resolvedDisplayName,
     );
-    await this.userRepository.save(user);
+    try {
+      await this.userRepository.save(user);
+    } catch (error) {
+      // Another sign-in registered the email after the lookup above.
+      if (error instanceof EmailAlreadyRegisteredError) {
+        throw new OAuthAuthenticationFailedError();
+      }
+      throw error;
+    }
     return user;
   }
 }

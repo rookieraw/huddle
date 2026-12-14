@@ -1,10 +1,10 @@
 # Project Status
 
-Last updated: 2026-11-18
+Last updated: 2026-12-14
 
 Current implementation phase: Phase 2 — Contacts and Chat
 
-Current activity: Contact-request creation, acceptance, rejection, incoming listing, outgoing listing, accepted Contact listing, and Contact removal HTTP delivery implemented and verified; the initial OpenAPI foundation, covering the Contacts operations and the Identity endpoints, implemented and verified
+Current activity: Contact-request creation, acceptance, rejection, incoming listing, outgoing listing, accepted Contact listing, and Contact removal HTTP delivery implemented and verified; the initial OpenAPI foundation, covering the Contacts operations and the Identity endpoints, implemented and verified; the Identity error envelope, with its error logging, implemented and verified
 
 Portfolio Release target: End of Phase 4
 
@@ -24,22 +24,23 @@ It does not define target architecture, detailed Phase scope, or task-level work
 
 ## Status Summary
 
-| Area                        | Status                                                                                                                                                                                   |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 1 Identity            | Completed                                                                                                                                                                                |
-| Phase 2 Identity additions  | `displayName` and the three public application APIs implemented                                                                                                                          |
-| Contacts                    | Creation, acceptance, rejection, incoming-listing, outgoing-listing, accepted-listing, and removal HTTP, Application commands and queries, and persistence implemented; frontend pending |
-| Direct and Group Chat       | Not started                                                                                                                                                                              |
-| MongoDB Message persistence | Not started                                                                                                                                                                              |
-| Realtime Chat               | Not started                                                                                                                                                                              |
-| Deployment foundation       | Planned                                                                                                                                                                                  |
-| OpenAPI and Swagger UI      | Contacts and Identity description, opt-in Swagger UI, and committed copy implemented; deployed exposure and gate verification remain in Phase 2.5                                        |
-| Voice and Video Calling     | Planned                                                                                                                                                                                  |
-| Billing                     | Planned                                                                                                                                                                                  |
-| First Portfolio Release     | Planned                                                                                                                                                                                  |
-| Meetings                    | Later                                                                                                                                                                                    |
-| Notification                | Later                                                                                                                                                                                    |
-| Hardening                   | Later                                                                                                                                                                                    |
+| Area                          | Status                                                                                                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1 Identity              | Completed                                                                                                                                                                                |
+| Phase 2 Identity additions    | `displayName` and the three public application APIs implemented                                                                                                                          |
+| Contacts                      | Creation, acceptance, rejection, incoming-listing, outgoing-listing, accepted-listing, and removal HTTP, Application commands and queries, and persistence implemented; frontend pending |
+| Direct and Group Chat         | Not started                                                                                                                                                                              |
+| MongoDB Message persistence   | Not started                                                                                                                                                                              |
+| Realtime Chat                 | Not started                                                                                                                                                                              |
+| Deployment foundation         | Planned                                                                                                                                                                                  |
+| HTTP error envelope alignment | Identity error envelope implemented; handling of requests rejected before routing pending                                                                                                |
+| OpenAPI and Swagger UI        | Contacts and Identity description, opt-in Swagger UI, and committed copy implemented; deployed exposure and gate verification remain in Phase 2.5                                        |
+| Voice and Video Calling       | Planned                                                                                                                                                                                  |
+| Billing                       | Planned                                                                                                                                                                                  |
+| First Portfolio Release       | Planned                                                                                                                                                                                  |
+| Meetings                      | Later                                                                                                                                                                                    |
+| Notification                  | Later                                                                                                                                                                                    |
+| Hardening                     | Later                                                                                                                                                                                    |
 
 `Planned` and `Later` do not mean implemented.
 
@@ -96,6 +97,22 @@ The completed implementation includes:
 
 The public boundary does not add Chat production adapters, directory or profile HTTP endpoints, Identity Integration Events, an Outbox, profile projections, or caches.
 
+### Phase 2 — Identity Error Envelope
+
+The completed implementation includes:
+
+- the stable application error envelope, with fixed codes, messages, and validation details, on every Identity route;
+- the `WWW-Authenticate` challenge on every Identity `401`;
+- OAuth provider failures, a provider result on a start route, and a provider profile without an email answered as `401 OAUTH_AUTHENTICATION_FAILED`;
+- the lost registration and first OAuth sign-in races for the same email answered as `409` and `401`;
+- an unavailable database answered as `503 DEPENDENCY_UNAVAILABLE`;
+- error logging at the levels the contract defines;
+- the regenerated OpenAPI description of every Identity error response.
+
+The outcomes, their known limits, and the logging levels are recorded in:
+
+[`../contracts/identity-http.md`](../contracts/identity-http.md#error-responses)
+
 ### Phase 2 — Contacts
 
 | Capability                                                                     | Contract                                                                   |
@@ -116,8 +133,11 @@ The minimum Identity support required by Phase 2 is implemented and verified: `d
 
 Contacts state is recorded under Implemented; the Contacts frontend flow remains pending.
 
+The Identity error envelope delivery of the HTTP error envelope alignment slice is implemented and verified.
+
 The remaining Phase 2 implementation includes:
 
+- the handling of requests rejected before routing, with Chat's `401` `WWW-Authenticate` header;
 - Contacts frontend delivery;
 - Direct and Group Conversations;
 - MongoDB Message persistence;
@@ -130,13 +150,12 @@ Accepted target documentation is not evidence of implementation for the remainin
 
 ## Next Implementation Work
 
-Further Phase 2 implementation continues with the HTTP error envelope alignment slice, then the Contacts frontend delivery, followed by the remaining Chat capabilities and their authorized frontend slices in:
+Further Phase 2 implementation continues with the remaining delivery of the HTTP error envelope alignment slice, then the Contacts frontend delivery, followed by the remaining Chat capabilities and their authorized frontend slices in:
 
 [`phases/02-chat.md`](phases/02-chat.md)
 
 Its remaining high-level outcome is:
 
-- the Identity error envelope, as accepted in [`../contracts/identity-http.md`](../contracts/identity-http.md#error-responses);
 - the handling of requests rejected before routing, with Chat's `401` `WWW-Authenticate` header, as accepted in [`../contracts/http.md`](../contracts/http.md#requests-rejected-before-routing);
 - Contacts frontend delivery;
 - Direct Conversations;
@@ -180,8 +199,7 @@ Failure at a future gate must be recorded when discovered. It must not be report
 
 Do not currently assume the existence of:
 
-- the stable error envelope on Identity endpoints;
-- the stable handling of requests rejected before routing, and the `WWW-Authenticate` and `Accept-Encoding` error response headers;
+- the stable handling of requests rejected before routing, with their `Accept-Encoding` error response header, and Chat's `401` `WWW-Authenticate` header;
 - frontend Contacts delivery;
 - Direct or Group Chat;
 - MongoDB Message persistence;
