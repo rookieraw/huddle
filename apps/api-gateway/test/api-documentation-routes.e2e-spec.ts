@@ -33,14 +33,6 @@ async function createApp(
   return created;
 }
 
-// Nest's not-found message repeats the requested path, so compare bodies with
-// the path replaced.
-function withoutPath(body: unknown, requestedPath: string) {
-  const { message, ...rest } = body as { message: string };
-
-  return { ...rest, message: message.replace(requestedPath, '<path>') };
-}
-
 describe('API documentation routes (e2e)', () => {
   let app: NestExpressApplication;
 
@@ -114,9 +106,13 @@ describe.each([undefined, '', 'false', 'TRUE', '1', ' true'])(
 
       expect(unregistered.status).toBe(404);
       expect(response.status).toBe(unregistered.status);
-      expect(withoutPath(response.body, path)).toEqual(
-        withoutPath(unregistered.body, unregisteredPath),
-      );
+      expect(response.body).toEqual({
+        error: {
+          code: 'RESOURCE_NOT_FOUND',
+          message: 'Resource was not found.',
+        },
+      });
+      expect(response.body).toEqual(unregistered.body);
     });
   },
 );

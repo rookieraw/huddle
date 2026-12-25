@@ -31,6 +31,7 @@ function createArgumentsHost() {
   const response = {
     status: jest.fn(),
     json: jest.fn(),
+    setHeader: jest.fn(),
   };
   response.status.mockReturnValue(response);
 
@@ -123,7 +124,7 @@ describe('ContactRequestExceptionFilter', () => {
     });
   });
 
-  it('returns the fixed authentication-required envelope', () => {
+  it('returns the fixed authentication-required envelope without a challenge header', () => {
     const filter = new ContactRequestExceptionFilter();
     const { host, response } = createArgumentsHost();
 
@@ -136,6 +137,7 @@ describe('ContactRequestExceptionFilter', () => {
         message: 'Authentication is required.',
       },
     });
+    expect(response.setHeader).not.toHaveBeenCalled();
   });
 
   it.each([
