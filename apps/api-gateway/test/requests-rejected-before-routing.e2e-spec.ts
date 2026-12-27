@@ -183,32 +183,33 @@ describe('Requests rejected before routing (e2e)', () => {
   });
 
   describe('status 413', () => {
-    it('answers a body over the size limit with the parser message, logged by ExceptionsHandler', async () => {
+    const payloadTooLargeBody = {
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request body is too large.',
+      },
+    };
+
+    it('answers a body over the size limit with PAYLOAD_TOO_LARGE, unlogged', async () => {
       const response = await api()
         .post('/contact-requests')
         .set('Content-Type', 'application/json')
         .send(JSON.stringify({ targetUserId: 'x'.repeat(110 * 1024) }));
 
       expect(response.status).toBe(413);
-      expect(response.body).toEqual({
-        statusCode: 413,
-        message: 'request entity too large',
-      });
-      expectOneExceptionsHandlerEntry({ status: 413 });
+      expect(response.body).toEqual(payloadTooLargeBody);
+      expectNoLogEntry();
     });
 
-    it('answers a form body over the parameter limit with the parser message, logged by ExceptionsHandler', async () => {
+    it('answers a form body over the parameter limit with PAYLOAD_TOO_LARGE, unlogged', async () => {
       const response = await api()
         .post('/contact-requests')
         .set('Content-Type', 'application/x-www-form-urlencoded')
         .send(Array.from({ length: 1001 }, (_, i) => `p${i}=v`).join('&'));
 
       expect(response.status).toBe(413);
-      expect(response.body).toEqual({
-        statusCode: 413,
-        message: 'too many parameters',
-      });
-      expectOneExceptionsHandlerEntry({ status: 413 });
+      expect(response.body).toEqual(payloadTooLargeBody);
+      expectNoLogEntry();
     });
   });
 

@@ -70,6 +70,14 @@ const OUTCOMES = new Map<HttpStatus, FallbackOutcome>([
       message: 'Resource was not found.',
     },
   ],
+  [
+    HttpStatus.PAYLOAD_TOO_LARGE,
+    {
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Request body is too large.',
+    },
+  ],
 ]);
 
 /**
