@@ -18,8 +18,7 @@ import { BaseExceptionFilter } from '@nestjs/core';
 @Catch()
 export class ApiFallbackExceptionFilter extends BaseExceptionFilter {
   override catch(exception: unknown, host: ArgumentsHost): void {
-    const status = statusOf(exception);
-    const outcome = status === undefined ? undefined : OUTCOMES.get(status);
+    const outcome = outcomeFor(statusOf(exception));
 
     if (outcome === undefined) {
       super.catch(exception, host);
@@ -96,6 +95,29 @@ const OUTCOMES = new Map<HttpStatus, FallbackOutcome>([
     },
   ],
 ]);
+
+/**
+ * The outcome for a status: its own row, else `400 VALIDATION_FAILED` for
+ * any other client error status.
+ */
+function outcomeFor(
+  status: HttpStatus | undefined,
+): FallbackOutcome | undefined {
+  if (status === undefined) {
+    return undefined;
+  }
+
+  const outcome = OUTCOMES.get(status);
+
+  if (outcome !== undefined) {
+    return outcome;
+  }
+
+  return status >= HttpStatus.BAD_REQUEST &&
+    status < HttpStatus.INTERNAL_SERVER_ERROR
+    ? OUTCOMES.get(HttpStatus.BAD_REQUEST)
+    : undefined;
+}
 
 /**
  * The status an exception carries: an HttpException's status, or another

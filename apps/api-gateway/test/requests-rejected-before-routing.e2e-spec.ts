@@ -28,6 +28,14 @@ describe('Requests rejected before routing (e2e)', () => {
   const getHello = jest.fn<string, []>();
   const api = () => request(app.getHttpServer());
 
+  // No details: nothing about the rejected request is safe to repeat.
+  const validationFailedBody = {
+    error: {
+      code: 'VALIDATION_FAILED',
+      message: 'Request validation failed.',
+    },
+  };
+
   // Each Error entry with the context of the Logger that wrote it.
   const errorEntries = () =>
     errorLog.mock.calls.map((args: unknown[], index) => ({
@@ -123,14 +131,6 @@ describe('Requests rejected before routing (e2e)', () => {
   });
 
   describe('status 400', () => {
-    // No details: nothing about the rejected request is safe to repeat.
-    const validationFailedBody = {
-      error: {
-        code: 'VALIDATION_FAILED',
-        message: 'Request validation failed.',
-      },
-    };
-
     it.each([
       ['Chat', '/contact-requests'],
       ['Identity', '/auth/logout'],
@@ -252,31 +252,29 @@ describe('Requests rejected before routing (e2e)', () => {
   });
 
   describe('other client errors on GET /', () => {
-    it("answers a ForbiddenException with Nest's 403 body, unlogged", async () => {
+    it('answers a ForbiddenException with VALIDATION_FAILED, unlogged', async () => {
       getHello.mockImplementation(() => {
         throw new ForbiddenException();
       });
 
       const response = await api().get('/');
 
-      expect(response.status).toBe(403);
-      expect(response.body).toEqual({ message: 'Forbidden', statusCode: 403 });
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(validationFailedBody);
       expectNoLogEntry();
     });
 
-    it("answers an error with a 422 status property and no statusCode with Nest's 500 body, logged by ExceptionsHandler", async () => {
+    it('answers an error with a 422 status property and no statusCode with VALIDATION_FAILED, unlogged', async () => {
       getHello.mockImplementation(() => {
         throw Object.assign(new Error('unprocessable'), { status: 422 });
       });
 
       const response = await api().get('/');
 
-      expect(response.status).toBe(500);
-      expect(response.body).toEqual({
-        statusCode: 500,
-        message: 'Internal server error',
-      });
-      expectOneExceptionsHandlerEntry({ status: 422 });
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(validationFailedBody);
+      expect(response.text).not.toContain('unprocessable');
+      expectNoLogEntry();
     });
   });
 
