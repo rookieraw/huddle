@@ -214,22 +214,29 @@ describe('Requests rejected before routing (e2e)', () => {
   });
 
   describe('status 415', () => {
-    it('answers an unsupported charset with the parser message echoing it, logged by ExceptionsHandler', async () => {
+    const unsupportedMediaTypeBody = {
+      error: {
+        code: 'UNSUPPORTED_MEDIA_TYPE',
+        message: 'Request content type, charset or encoding is not supported.',
+      },
+    };
+    // The content codings installed body-parser inflates.
+    const acceptedEncodings = 'gzip, deflate, br';
+
+    it('answers an unsupported charset with UNSUPPORTED_MEDIA_TYPE and the accepted encodings, unlogged', async () => {
       const response = await api()
         .post('/contact-requests')
         .set('Content-Type', 'application/json; charset=latin9')
         .send('{}');
 
       expect(response.status).toBe(415);
-      expect(response.body).toEqual({
-        statusCode: 415,
-        message: 'unsupported charset "LATIN9"',
-      });
-      expect(response.headers['accept-encoding']).toBeUndefined();
-      expectOneExceptionsHandlerEntry({ status: 415 });
+      expect(response.body).toEqual(unsupportedMediaTypeBody);
+      expect(response.text.toLowerCase()).not.toContain('latin9');
+      expect(response.headers['accept-encoding']).toBe(acceptedEncodings);
+      expectNoLogEntry();
     });
 
-    it('answers an unsupported content coding with the parser message echoing it, logged by ExceptionsHandler', async () => {
+    it('answers an unsupported content coding with UNSUPPORTED_MEDIA_TYPE and the accepted encodings, unlogged', async () => {
       const response = await api()
         .post('/contact-requests')
         .set('Content-Type', 'application/json')
@@ -237,12 +244,10 @@ describe('Requests rejected before routing (e2e)', () => {
         .send('{}');
 
       expect(response.status).toBe(415);
-      expect(response.body).toEqual({
-        statusCode: 415,
-        message: 'unsupported content encoding "compress"',
-      });
-      expect(response.headers['accept-encoding']).toBeUndefined();
-      expectOneExceptionsHandlerEntry({ status: 415 });
+      expect(response.body).toEqual(unsupportedMediaTypeBody);
+      expect(response.text).not.toContain('compress');
+      expect(response.headers['accept-encoding']).toBe(acceptedEncodings);
+      expectNoLogEntry();
     });
   });
 

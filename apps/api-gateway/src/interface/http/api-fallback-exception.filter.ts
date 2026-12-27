@@ -26,12 +26,10 @@ export class ApiFallbackExceptionFilter extends BaseExceptionFilter {
       return;
     }
 
-    this.replyWith(host, outcome.status, {
-      error: { code: outcome.code, message: outcome.message },
-    });
+    this.replyWith(host, outcome);
   }
 
-  private replyWith(host: ArgumentsHost, status: number, body: object): void {
+  private replyWith(host: ArgumentsHost, outcome: FallbackOutcome): void {
     const applicationRef = (this.applicationRef ??
       this.httpAdapterHost?.httpAdapter) as HttpServer;
     const response: unknown = host.getArgByIndex(1);
@@ -41,7 +39,15 @@ export class ApiFallbackExceptionFilter extends BaseExceptionFilter {
       return;
     }
 
-    applicationRef.reply(response, body, status);
+    for (const [name, value] of Object.entries(outcome.headers ?? {})) {
+      applicationRef.setHeader(response, name, value);
+    }
+
+    applicationRef.reply(
+      response,
+      { error: { code: outcome.code, message: outcome.message } },
+      outcome.status,
+    );
   }
 }
 
@@ -49,6 +55,7 @@ type FallbackOutcome = {
   status: HttpStatus;
   code: string;
   message: string;
+  headers?: Readonly<Record<string, string>>;
 };
 
 // Outcomes by the status the exception carries, as `http.md` → Requests
@@ -76,6 +83,16 @@ const OUTCOMES = new Map<HttpStatus, FallbackOutcome>([
       status: HttpStatus.PAYLOAD_TOO_LARGE,
       code: 'PAYLOAD_TOO_LARGE',
       message: 'Request body is too large.',
+    },
+  ],
+  [
+    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+    {
+      status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+      code: 'UNSUPPORTED_MEDIA_TYPE',
+      message: 'Request content type, charset or encoding is not supported.',
+      // The content codings installed body-parser inflates.
+      headers: { 'Accept-Encoding': 'gzip, deflate, br' },
     },
   ],
 ]);
