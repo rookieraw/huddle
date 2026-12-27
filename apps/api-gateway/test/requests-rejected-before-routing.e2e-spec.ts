@@ -123,11 +123,19 @@ describe('Requests rejected before routing (e2e)', () => {
   });
 
   describe('status 400', () => {
+    // No details: nothing about the rejected request is safe to repeat.
+    const validationFailedBody = {
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'Request validation failed.',
+      },
+    };
+
     it.each([
       ['Chat', '/contact-requests'],
       ['Identity', '/auth/logout'],
     ])(
-      "answers a body that is not JSON on the %s route %s, without a token, with Nest's 400 body echoing the body, unlogged",
+      'answers a body that is not JSON on the %s route %s, without a token, with VALIDATION_FAILED before authentication, unlogged',
       async (_context, path) => {
         const response = await api()
           .post(path)
@@ -135,43 +143,33 @@ describe('Requests rejected before routing (e2e)', () => {
           .send('not json');
 
         expect(response.status).toBe(400);
-        expect(response.body).toEqual({
-          message: expect.stringContaining('not json') as unknown,
-          error: 'Bad Request',
-          statusCode: 400,
-        });
+        expect(response.body).toEqual(validationFailedBody);
+        expect(response.text).not.toContain('not json');
         expectNoLogEntry();
       },
     );
 
-    it("answers truncated JSON with Nest's 400 body, unlogged", async () => {
+    it('answers truncated JSON with VALIDATION_FAILED, unlogged', async () => {
       const response = await api()
         .post('/contact-requests')
         .set('Content-Type', 'application/json')
         .send('{"targetUserId":');
 
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({
-        message: expect.any(String) as unknown,
-        error: 'Bad Request',
-        statusCode: 400,
-      });
+      expect(response.body).toEqual(validationFailedBody);
       expectNoLogEntry();
     });
 
-    it("answers an undecodable path parameter with Nest's 400 body echoing it, unlogged", async () => {
+    it('answers an undecodable path parameter with VALIDATION_FAILED, unlogged', async () => {
       const response = await api().delete('/contacts/%FF');
 
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({
-        message: "Failed to decode param '%FF'",
-        error: 'Bad Request',
-        statusCode: 400,
-      });
+      expect(response.body).toEqual(validationFailedBody);
+      expect(response.text).not.toContain('%FF');
       expectNoLogEntry();
     });
 
-    it('answers a gzip body that is not gzip with the parser message, logged by ExceptionsHandler', async () => {
+    it('answers a gzip body that is not gzip with VALIDATION_FAILED, unlogged', async () => {
       const response = await api()
         .post('/contact-requests')
         .set('Content-Type', 'application/json')
@@ -179,11 +177,8 @@ describe('Requests rejected before routing (e2e)', () => {
         .send(Buffer.from('not gzip'));
 
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({
-        statusCode: 400,
-        message: expect.any(String) as unknown,
-      });
-      expectOneExceptionsHandlerEntry({ status: 400 });
+      expect(response.body).toEqual(validationFailedBody);
+      expectNoLogEntry();
     });
   });
 

@@ -18,17 +18,17 @@ import { BaseExceptionFilter } from '@nestjs/core';
 @Catch()
 export class ApiFallbackExceptionFilter extends BaseExceptionFilter {
   override catch(exception: unknown, host: ArgumentsHost): void {
-    if (statusOf(exception) === HttpStatus.NOT_FOUND) {
-      this.replyWith(host, HttpStatus.NOT_FOUND, {
-        error: {
-          code: 'RESOURCE_NOT_FOUND',
-          message: 'Resource was not found.',
-        },
-      });
+    const status = statusOf(exception);
+    const outcome = status === undefined ? undefined : OUTCOMES.get(status);
+
+    if (outcome === undefined) {
+      super.catch(exception, host);
       return;
     }
 
-    super.catch(exception, host);
+    this.replyWith(host, outcome.status, {
+      error: { code: outcome.code, message: outcome.message },
+    });
   }
 
   private replyWith(host: ArgumentsHost, status: number, body: object): void {
@@ -45,6 +45,52 @@ export class ApiFallbackExceptionFilter extends BaseExceptionFilter {
   }
 }
 
+type FallbackOutcome = {
+  status: HttpStatus;
+  code: string;
+  message: string;
+};
+
+// Outcomes by the status the exception carries, as `http.md` → Requests
+// Rejected Before Routing classifies them.
+const OUTCOMES = new Map<HttpStatus, FallbackOutcome>([
+  [
+    HttpStatus.BAD_REQUEST,
+    {
+      status: HttpStatus.BAD_REQUEST,
+      code: 'VALIDATION_FAILED',
+      message: 'Request validation failed.',
+    },
+  ],
+  [
+    HttpStatus.NOT_FOUND,
+    {
+      status: HttpStatus.NOT_FOUND,
+      code: 'RESOURCE_NOT_FOUND',
+      message: 'Resource was not found.',
+    },
+  ],
+]);
+
+/**
+ * The status an exception carries: an HttpException's status, or another
+ * error's numeric `status` (else `statusCode`) property, as body-parser and
+ * http-errors set it.
+ */
 function statusOf(exception: unknown): HttpStatus | undefined {
-  return exception instanceof HttpException ? exception.getStatus() : undefined;
+  if (exception instanceof HttpException) {
+    return exception.getStatus();
+  }
+
+  if (typeof exception !== 'object' || exception === null) {
+    return undefined;
+  }
+
+  const { status, statusCode } = exception as {
+    status?: unknown;
+    statusCode?: unknown;
+  };
+  const value = status ?? statusCode;
+
+  return typeof value === 'number' ? value : undefined;
 }
