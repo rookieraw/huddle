@@ -33,9 +33,12 @@ type ContactRequestHttpResponse = {
   setHeader(name: string, value: string): void;
 };
 
-// The challenge every Chat 401 carries, as `http.md` → Error Response
-// Headers defines it.
-const bearerChallenge = 'Bearer realm="huddle"';
+/**
+ * The challenge every Chat 401 carries in WWW-Authenticate, as `http.md` →
+ * Error Response Headers defines it. This filter sends it, and the
+ * documentation lists it.
+ */
+export const bearerChallenge = 'Bearer realm="huddle"';
 
 type ContactRequestPublicError = {
   code: string;

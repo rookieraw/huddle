@@ -1,10 +1,11 @@
-import { applyDecorators } from '@nestjs/common';
+import { applyDecorators, HttpStatus } from '@nestjs/common';
 import { ApiResponse, getSchemaPath } from '@nestjs/swagger';
 import { ApplicationErrorEnvelopeDto } from '../application-error-response.dto';
 import {
   contactErrorMessages,
   contactValidationDetailMessages,
 } from './contact-error-messages';
+import { bearerChallenge } from './contact-request-exception.filter';
 
 const errorStatusDescriptions: Record<number, string> = {
   400: 'The request failed validation or is not allowed.',
@@ -81,6 +82,14 @@ export function ApiContactErrorResponses(
       ApiResponse({
         status: Number(status),
         description: errorStatusDescriptions[Number(status)],
+        ...(status === String(HttpStatus.UNAUTHORIZED) && {
+          headers: {
+            'WWW-Authenticate': {
+              description: 'The authentication challenge.',
+              schema: { type: 'string', enum: [bearerChallenge] },
+            },
+          },
+        }),
         examples: Object.fromEntries(
           codes.flatMap((code) => examplesOf(code, validationFields)),
         ),

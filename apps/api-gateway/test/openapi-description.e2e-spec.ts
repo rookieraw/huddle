@@ -31,6 +31,14 @@ type OpenApiOperation = {
     string,
     {
       description?: string;
+      headers?: Record<
+        string,
+        {
+          description?: string;
+          schema?: Record<string, unknown>;
+          example?: unknown;
+        }
+      >;
       content?: Record<string, { schema?: Record<string, unknown> }>;
     }
   >;
@@ -658,6 +666,45 @@ describe('OpenAPI description (e2e)', () => {
           expect(examples).toHaveLength(expectedExamples.length);
           expect(examples).toEqual(expect.arrayContaining(expectedExamples));
         }
+      },
+    );
+
+    type ErrorResponse = [method: string, path: string, status: string];
+
+    const errorResponses = errorMatrix.flatMap(([method, path, expected]) =>
+      Object.keys(expected).map((status): ErrorResponse => [
+        method,
+        path,
+        status,
+      ]),
+    );
+    const isUnauthorized = ([, , status]: ErrorResponse) => status === '401';
+    const responseOf = (method: string, path: string, status: string) =>
+      document.paths[path][method].responses?.[status];
+
+    it.each(errorResponses.filter(isUnauthorized))(
+      'lists the Bearer challenge header on %s %s %s',
+      (method, path, status) => {
+        const header = responseOf(method, path, status)?.headers?.[
+          'WWW-Authenticate'
+        ];
+
+        expect(header?.description).toEqual(
+          expect.stringMatching(/challenge/i),
+        );
+        expect(header?.schema).toEqual({
+          type: 'string',
+          enum: ['Bearer realm="huddle"'],
+        });
+        expect(header).not.toHaveProperty('example');
+      },
+    );
+
+    // A guard rather than RED evidence: only a 401 carries the challenge.
+    it.each(errorResponses.filter((entry) => !isUnauthorized(entry)))(
+      'lists no response header on %s %s %s',
+      (method, path, status) => {
+        expect(responseOf(method, path, status)?.headers).toBeUndefined();
       },
     );
 
