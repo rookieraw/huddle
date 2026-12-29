@@ -49,16 +49,6 @@ describe('Requests rejected before routing (e2e)', () => {
     expect(infoLog).not.toHaveBeenCalled();
   };
 
-  // Nest's default handling logs every error that is not an HttpException,
-  // message and all, under the ExceptionsHandler context.
-  const expectOneExceptionsHandlerEntry = (error: Record<string, unknown>) => {
-    expect(errorEntries()).toEqual([
-      { context: 'ExceptionsHandler', args: [expect.objectContaining(error)] },
-    ]);
-    expect(warnLog).not.toHaveBeenCalled();
-    expect(infoLog).not.toHaveBeenCalled();
-  };
-
   beforeAll(async () => {
     restoreEnvironment = applyPlaceholderIdentityEnvironment();
 
@@ -279,7 +269,7 @@ describe('Requests rejected before routing (e2e)', () => {
   });
 
   describe('any other failure on GET /', () => {
-    it("answers an unexpected error with Nest's 500 body, logged by ExceptionsHandler with its message", async () => {
+    it('answers an unexpected error with INTERNAL_ERROR, logged once at Error with its class name and route, without its message', async () => {
       const sentinel = 'sentinel-internal-detail';
       getHello.mockImplementation(() => {
         throw new Error(sentinel);
@@ -289,11 +279,21 @@ describe('Requests rejected before routing (e2e)', () => {
 
       expect(response.status).toBe(500);
       expect(response.body).toEqual({
-        statusCode: 500,
-        message: 'Internal server error',
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: 'An unexpected error occurred.',
+        },
       });
       expect(response.text).not.toContain(sentinel);
-      expectOneExceptionsHandlerEntry({ message: sentinel });
+      // Exactly this one entry: no ExceptionsHandler entry, and no message.
+      expect(errorEntries()).toEqual([
+        {
+          context: 'ApiFallbackExceptionFilter',
+          args: ['INTERNAL_ERROR in GET /: Error'],
+        },
+      ]);
+      expect(warnLog).not.toHaveBeenCalled();
+      expect(infoLog).not.toHaveBeenCalled();
     });
   });
 
