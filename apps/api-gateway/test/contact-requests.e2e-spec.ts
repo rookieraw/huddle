@@ -274,6 +274,7 @@ describe('Contact requests (e2e)', () => {
     const body = response.body as ContactRequestErrorBody;
 
     expect(body).toEqual(authenticationRequiredBody);
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).not.toHaveBeenCalled();
     expect(userExists).not.toHaveBeenCalled();
     expect(findUnique).not.toHaveBeenCalled();
@@ -292,6 +293,7 @@ describe('Contact requests (e2e)', () => {
     const body = response.body as ContactRequestErrorBody;
 
     expect(body).toEqual(authenticationRequiredBody);
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).toHaveBeenCalledWith('unusable-access-token');
     expect(userExists).not.toHaveBeenCalled();
     expect(findUnique).not.toHaveBeenCalled();
@@ -625,6 +627,7 @@ describe('Contact requests (e2e)', () => {
     const body = response.body as ContactRequestErrorBody;
 
     expect(body).toEqual(authenticationRequiredBody);
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).not.toHaveBeenCalled();
     expect(userExists).not.toHaveBeenCalled();
     expect(findUnique).not.toHaveBeenCalled();
@@ -643,6 +646,7 @@ describe('Contact requests (e2e)', () => {
     const body = response.body as ContactRequestErrorBody;
 
     expect(body).toEqual(authenticationRequiredBody);
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).toHaveBeenCalledWith('unusable-access-token');
     expect(userExists).not.toHaveBeenCalled();
     expect(findUnique).not.toHaveBeenCalled();
@@ -1035,6 +1039,7 @@ describe('Contact requests (e2e)', () => {
     const body = response.body as ContactRequestErrorBody;
 
     expect(body).toEqual(authenticationRequiredBody);
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).not.toHaveBeenCalled();
     expect(userExists).not.toHaveBeenCalled();
     expect(findFirst).not.toHaveBeenCalled();
@@ -1052,6 +1057,7 @@ describe('Contact requests (e2e)', () => {
     const body = response.body as ContactRequestErrorBody;
 
     expect(body).toEqual(authenticationRequiredBody);
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).toHaveBeenCalledWith('unusable-access-token');
     expect(userExists).not.toHaveBeenCalled();
     expect(findFirst).not.toHaveBeenCalled();

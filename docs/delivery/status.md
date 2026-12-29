@@ -1,10 +1,10 @@
 # Project Status
 
-Last updated: 2026-12-14
+Last updated: 2026-12-29
 
 Current implementation phase: Phase 2 — Contacts and Chat
 
-Current activity: Contact-request creation, acceptance, rejection, incoming listing, outgoing listing, accepted Contact listing, and Contact removal HTTP delivery implemented and verified; the initial OpenAPI foundation, covering the Contacts operations and the Identity endpoints, implemented and verified; the Identity error envelope, with its error logging, implemented and verified
+Current activity: Contact-request creation, acceptance, rejection, incoming listing, outgoing listing, accepted Contact listing, and Contact removal HTTP delivery implemented and verified; the initial OpenAPI foundation, covering the Contacts operations and the Identity endpoints, implemented and verified; the Identity error envelope, with its error logging, implemented and verified; the handling of requests rejected before routing, with Chat's `401` `WWW-Authenticate` header, implemented and verified
 
 Portfolio Release target: End of Phase 4
 
@@ -33,7 +33,7 @@ It does not define target architecture, detailed Phase scope, or task-level work
 | MongoDB Message persistence   | Not started                                                                                                                                                                              |
 | Realtime Chat                 | Not started                                                                                                                                                                              |
 | Deployment foundation         | Planned                                                                                                                                                                                  |
-| HTTP error envelope alignment | Identity error envelope implemented; handling of requests rejected before routing pending                                                                                                |
+| HTTP error envelope alignment | Identity error envelope, and handling of requests rejected before routing with Chat's `401` header, implemented                                                                          |
 | OpenAPI and Swagger UI        | Contacts and Identity description, opt-in Swagger UI, and committed copy implemented; deployed exposure and gate verification remain in Phase 2.5                                        |
 | Voice and Video Calling       | Planned                                                                                                                                                                                  |
 | Billing                       | Planned                                                                                                                                                                                  |
@@ -113,6 +113,20 @@ The outcomes, their known limits, and the logging levels are recorded in:
 
 [`../contracts/identity-http.md`](../contracts/identity-http.md#error-responses)
 
+### Phase 2 — Requests Rejected Before Routing
+
+The completed implementation includes:
+
+- one API Gateway handler that answers every request rejected before routing, and any failure on the root route `GET /`, with the stable application error envelope, classified by HTTP status alone;
+- `Accept-Encoding` on every `415`;
+- one Error-level log entry for each `500`, holding only the code, the location, and class names;
+- the `WWW-Authenticate` challenge on every Chat `401`;
+- the regenerated OpenAPI description of every Chat `401`.
+
+The outcomes, the logging format, and the header rules are recorded in:
+
+[`../contracts/http.md`](../contracts/http.md#requests-rejected-before-routing)
+
 ### Phase 2 — Contacts
 
 | Capability                                                                     | Contract                                                                   |
@@ -133,11 +147,10 @@ The minimum Identity support required by Phase 2 is implemented and verified: `d
 
 Contacts state is recorded under Implemented; the Contacts frontend flow remains pending.
 
-The Identity error envelope delivery of the HTTP error envelope alignment slice is implemented and verified.
+Both deliveries of the HTTP error envelope alignment slice, the Identity error envelope and the handling of requests rejected before routing with Chat's `401` header, are implemented and verified.
 
 The remaining Phase 2 implementation includes:
 
-- the handling of requests rejected before routing, with Chat's `401` `WWW-Authenticate` header;
 - Contacts frontend delivery;
 - Direct and Group Conversations;
 - MongoDB Message persistence;
@@ -150,13 +163,12 @@ Accepted target documentation is not evidence of implementation for the remainin
 
 ## Next Implementation Work
 
-Further Phase 2 implementation continues with the remaining delivery of the HTTP error envelope alignment slice, then the Contacts frontend delivery, followed by the remaining Chat capabilities and their authorized frontend slices in:
+Further Phase 2 implementation continues with the Contacts frontend delivery, followed by the remaining Chat capabilities and their authorized frontend slices in:
 
 [`phases/02-chat.md`](phases/02-chat.md)
 
 Its remaining high-level outcome is:
 
-- the handling of requests rejected before routing, with Chat's `401` `WWW-Authenticate` header, as accepted in [`../contracts/http.md`](../contracts/http.md#requests-rejected-before-routing);
 - Contacts frontend delivery;
 - Direct Conversations;
 - Group Conversations;
@@ -199,7 +211,6 @@ Failure at a future gate must be recorded when discovered. It must not be report
 
 Do not currently assume the existence of:
 
-- the stable handling of requests rejected before routing, with their `Accept-Encoding` error response header, and Chat's `401` `WWW-Authenticate` header;
 - frontend Contacts delivery;
 - Direct or Group Chat;
 - MongoDB Message persistence;

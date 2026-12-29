@@ -31,6 +31,7 @@ function createArgumentsHost() {
   const response = {
     status: jest.fn(),
     json: jest.fn(),
+    setHeader: jest.fn(),
   };
   response.status.mockReturnValue(response);
 
@@ -79,6 +80,7 @@ describe('ContactRequestExceptionFilter', () => {
     expect(JSON.stringify(response.json.mock.calls)).not.toContain(
       rejectedValue,
     );
+    expect(response.setHeader).not.toHaveBeenCalled();
   });
 
   it('returns the fixed limit validation envelope with a single limit detail', () => {
@@ -100,6 +102,7 @@ describe('ContactRequestExceptionFilter', () => {
         ],
       },
     });
+    expect(response.setHeader).not.toHaveBeenCalled();
   });
 
   it('returns the fixed cursor validation envelope with a single cursor detail', () => {
@@ -121,9 +124,10 @@ describe('ContactRequestExceptionFilter', () => {
         ],
       },
     });
+    expect(response.setHeader).not.toHaveBeenCalled();
   });
 
-  it('returns the fixed authentication-required envelope', () => {
+  it('returns the fixed authentication-required envelope with the Bearer challenge', () => {
     const filter = new ContactRequestExceptionFilter();
     const { host, response } = createArgumentsHost();
 
@@ -136,6 +140,11 @@ describe('ContactRequestExceptionFilter', () => {
         message: 'Authentication is required.',
       },
     });
+    expect(response.setHeader).toHaveBeenCalledTimes(1);
+    expect(response.setHeader).toHaveBeenCalledWith(
+      'WWW-Authenticate',
+      'Bearer realm="huddle"',
+    );
   });
 
   it.each([
@@ -250,6 +259,7 @@ describe('ContactRequestExceptionFilter', () => {
           message,
         },
       });
+      expect(response.setHeader).not.toHaveBeenCalled();
     },
   );
 
@@ -291,5 +301,6 @@ describe('ContactRequestExceptionFilter', () => {
     for (const internalValue of internalValues) {
       expect(serializedResponse).not.toContain(internalValue);
     }
+    expect(response.setHeader).not.toHaveBeenCalled();
   });
 });
