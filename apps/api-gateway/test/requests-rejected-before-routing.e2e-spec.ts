@@ -312,13 +312,15 @@ describe('Requests rejected before routing (e2e)', () => {
       });
     });
 
-    it('sends no WWW-Authenticate header on a Chat 401', async () => {
+    it('sends the Bearer challenge in WWW-Authenticate on a Chat 401', async () => {
       const response = await api()
         .post('/contact-requests')
         .send({ targetUserId: 'user-target' });
 
       expect(response.status).toBe(401);
-      expect(response.headers['www-authenticate']).toBeUndefined();
+      expect(response.headers['www-authenticate']).toBe(
+        'Bearer realm="huddle"',
+      );
     });
 
     it('keeps the Identity validation response with its details on an Identity route', async () => {

@@ -397,6 +397,7 @@ describe('Accepted Contacts (e2e)', () => {
         message: 'Authentication is required.',
       },
     });
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).not.toHaveBeenCalled();
     expect(findMany).not.toHaveBeenCalled();
     expect(getProfiles).not.toHaveBeenCalled();
@@ -417,6 +418,7 @@ describe('Accepted Contacts (e2e)', () => {
         message: 'Authentication is required.',
       },
     });
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).toHaveBeenCalledWith('unusable-access-token');
     expect(findMany).not.toHaveBeenCalled();
     expect(getProfiles).not.toHaveBeenCalled();

@@ -30,7 +30,12 @@ import { ContactRequestAuthenticationRequiredError } from './contact-request-aut
 type ContactRequestHttpResponse = {
   status(statusCode: number): ContactRequestHttpResponse;
   json(body: unknown): void;
+  setHeader(name: string, value: string): void;
 };
+
+// The challenge every Chat 401 carries, as `http.md` → Error Response
+// Headers defines it.
+const bearerChallenge = 'Bearer realm="huddle"';
 
 type ContactRequestPublicError = {
   code: string;
@@ -57,6 +62,7 @@ export class ContactRequestExceptionFilter implements ExceptionFilter {
       .getResponse<ContactRequestHttpResponse>();
 
     if (exception instanceof ContactRequestAuthenticationRequiredError) {
+      response.setHeader('WWW-Authenticate', bearerChallenge);
       writeErrorResponse(response, HttpStatus.UNAUTHORIZED, {
         code: 'AUTHENTICATION_REQUIRED',
         message: 'Authentication is required.',

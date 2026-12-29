@@ -235,6 +235,7 @@ describe('Contact removal (e2e)', () => {
         message: 'Authentication is required.',
       },
     });
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).not.toHaveBeenCalled();
     expect(findFirst).not.toHaveBeenCalled();
     expect(updateMany).not.toHaveBeenCalled();
@@ -255,6 +256,7 @@ describe('Contact removal (e2e)', () => {
         message: 'Authentication is required.',
       },
     });
+    expect(response.headers['www-authenticate']).toBe('Bearer realm="huddle"');
     expect(verifyAccessToken).toHaveBeenCalledWith('unusable-access-token');
     expect(findFirst).not.toHaveBeenCalled();
     expect(updateMany).not.toHaveBeenCalled();
